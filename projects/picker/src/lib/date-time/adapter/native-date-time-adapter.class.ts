@@ -12,7 +12,7 @@ import { range } from '../../utils/array.utils';
 import {
     createDate,
     getNumDaysInMonth,
-    isValidIntlFormat
+    parseIntlFormat
 } from '../../utils/date.utils';
 import {
     DEFAULT_DATE_NAMES,
@@ -211,13 +211,6 @@ export class NativeDateTimeAdapter extends DateTimeAdapter<Date> {
         return date && !isNaN(date.getTime());
     }
 
-    public isValidFormat(value: string, parseFormat: any): boolean {
-        if (SUPPORTS_INTL_API) {
-            return isValidIntlFormat(value, this.getLocale(), parseFormat);
-        }
-        return this.isValid(new Date(value));
-    }
-
     public invalid(): Date {
         return new Date(NaN);
     }
@@ -313,8 +306,7 @@ export class NativeDateTimeAdapter extends DateTimeAdapter<Date> {
                 );
             }
 
-            displayFormat = { ...displayFormat, timeZone: 'utc' };
-            const dtf = new Intl.DateTimeFormat(this.getLocale(), displayFormat);
+            const dtf = this.createFormatter(displayFormat);
             return this.stripDirectionalityCharacters(this._format(dtf, date));
         }
 
@@ -327,6 +319,26 @@ export class NativeDateTimeAdapter extends DateTimeAdapter<Date> {
             return new Date(value);
         }
         return value ? new Date(Date.parse(value)) : null;
+    }
+
+    public parseStrict(
+        value: string,
+        displayFormat: any,
+        base?: Date | null
+    ): Date | null | undefined {
+        if (!SUPPORTS_INTL_API) {
+            return undefined;
+        }
+        if (!value) {
+            return null;
+        }
+        return (
+            parseIntlFormat(
+                value,
+                this.createFormatter(displayFormat),
+                base || undefined
+            ) ?? this.invalid()
+        );
     }
 
     /**
@@ -358,6 +370,18 @@ export class NativeDateTimeAdapter extends DateTimeAdapter<Date> {
      */
     private stripDirectionalityCharacters(str: string) {
         return str.replace(/[\u200e\u200f]/g, '');
+    }
+
+    /**
+     * The formatter of a display format, the only one for it:
+     * format() writes the text with it, and parseStrict() reads the text by it.
+     * It is in UTC, _format() gives it the local date and time as the UTC ones.
+     */
+    private createFormatter(displayFormat: any): Intl.DateTimeFormat {
+        return new Intl.DateTimeFormat(this.getLocale(), {
+            ...displayFormat,
+            timeZone: 'utc'
+        });
     }
 
     /**

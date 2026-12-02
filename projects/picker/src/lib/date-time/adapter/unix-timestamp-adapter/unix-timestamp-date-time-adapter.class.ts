@@ -6,7 +6,7 @@ import { Injectable, inject } from '@angular/core';
 import {DateTimeAdapter, OWL_DATE_TIME_LOCALE} from '../date-time-adapter.class';
 import {Platform} from '@angular/cdk/platform';
 import {range} from '../../../utils/array.utils';
-import {createDate, getNumDaysInMonth, isValidIntlFormat} from '../../../utils/date.utils';
+import {createDate, getNumDaysInMonth, parseIntlFormat} from '../../../utils/date.utils';
 import {DEFAULT_DATE_NAMES, DEFAULT_DAY_OF_WEEK_NAMES, DEFAULT_MONTH_NAMES, SUPPORTS_INTL_API} from '../../../utils/constants';
 
 @Injectable()
@@ -70,6 +70,18 @@ export class UnixTimestampDateTimeAdapter extends DateTimeAdapter<number> {
             )
         );
         return dtf.format(d);
+    }
+
+    /**
+     * The formatter of a display format, the only one for it:
+     * format() writes the text with it, and parseStrict() reads the text by it.
+     * It is in UTC, _format() gives it the local date and time as the UTC ones.
+     */
+    private createFormatter(displayFormat: any): Intl.DateTimeFormat {
+        return new Intl.DateTimeFormat(this.getLocale(), {
+            ...displayFormat,
+            timeZone: 'utc'
+        });
     }
 
     addCalendarDays(date: number, amount: number): number {
@@ -158,8 +170,7 @@ export class UnixTimestampDateTimeAdapter extends DateTimeAdapter<number> {
                 );
             }
 
-            displayFormat = {...displayFormat, timeZone: 'utc'};
-            const dtf = new Intl.DateTimeFormat(this.locale, displayFormat);
+            const dtf = this.createFormatter(displayFormat);
             return UnixTimestampDateTimeAdapter.stripDirectionalityCharacters(UnixTimestampDateTimeAdapter._format(dtf, jsDate));
         }
 
@@ -291,13 +302,6 @@ export class UnixTimestampDateTimeAdapter extends DateTimeAdapter<number> {
         return (date || date === 0) && !isNaN(date);
     }
 
-    isValidFormat(value: string, parseFormat: any): boolean {
-        if (SUPPORTS_INTL_API) {
-            return isValidIntlFormat(value, this.getLocale(), parseFormat);
-        }
-        return this.isValid(new Date(value).getTime());
-    }
-
     now(): number {
         return new Date().getTime();
     }
@@ -308,6 +312,25 @@ export class UnixTimestampDateTimeAdapter extends DateTimeAdapter<number> {
             return value;
         }
         return value ? new Date(Date.parse(value)).getTime() : null;
+    }
+
+    parseStrict(
+        value: string,
+        displayFormat: any,
+        base?: number | null
+    ): number | null | undefined {
+        if (!SUPPORTS_INTL_API) {
+            return undefined;
+        }
+        if (!value) {
+            return null;
+        }
+        const result = parseIntlFormat(
+            value,
+            this.createFormatter(displayFormat),
+            this.isValid(base) ? new Date(base) : undefined
+        );
+        return result ? result.getTime() : this.invalid();
     }
 
     setHours(date: number, amount: number): number {

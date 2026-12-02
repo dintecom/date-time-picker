@@ -1,0 +1,151 @@
+/**
+ * date.utils.spec
+ */
+
+import { parseIntlFormat } from './date.utils';
+
+describe('parseIntlFormat', () => {
+    const FULL: Intl.DateTimeFormatOptions = {
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: 'numeric'
+    };
+    const DATE: Intl.DateTimeFormatOptions = {
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric'
+    };
+    const TIME: Intl.DateTimeFormatOptions = {
+        hour: 'numeric',
+        minute: 'numeric'
+    };
+    const BASE = new Date(2020, 4, 17, 8, 30, 45);
+
+    // The formatter as the adapters create it
+    function createFormatter(
+        locale: string,
+        format: Intl.DateTimeFormatOptions
+    ): Intl.DateTimeFormat {
+        return new Intl.DateTimeFormat(locale, { ...format, timeZone: 'utc' });
+    }
+
+    function parse(
+        text: string,
+        locale: string,
+        format: Intl.DateTimeFormatOptions
+    ): Date | null {
+        return parseIntlFormat(text, createFormatter(locale, format), BASE);
+    }
+
+    it('should read the day and the month in the order of the locale', () => {
+        expect(parse('1/2/2026', 'en-US', DATE)).toEqual(new Date(2026, 0, 2));
+        expect(parse('01/02/2026', 'en-GB', DATE)).toEqual(new Date(2026, 1, 1));
+        expect(parse('01.02.2026', 'ru-RU', DATE)).toEqual(new Date(2026, 1, 1));
+        expect(parse('13.02.2026', 'ru-RU', DATE)).toEqual(new Date(2026, 1, 13));
+        expect(parse('2026/2/13', 'ja-JP', DATE)).toEqual(new Date(2026, 1, 13));
+    });
+
+    it('should parse back the text that Intl formats', () => {
+        const expected = new Date(2026, 1, 13, 13, 5);
+        const utc = Date.UTC(2026, 1, 13, 13, 5);
+        for (const locale of [
+            'en-US',
+            'en-GB',
+            'ru-RU',
+            'de-DE',
+            'fr-FR',
+            'nl-NL',
+            'ja-JP',
+            'bg-BG',
+            'ko-KR',
+            'ar-EG',
+            'ms-MY'
+        ]) {
+            const text = createFormatter(locale, FULL).format(utc);
+            expect(parse(text, locale, FULL), `${locale}: ${text}`)
+                .toEqual(expected);
+        }
+    });
+
+    it('should require all the digits of the year', () => {
+        for (const text of ['1/1/2', '1/1/20', '1/1/202', '1/1/12026']) {
+            expect(parse(text, 'en-US', DATE), text).toBeNull();
+        }
+        expect(parse('1/1/0999', 'en-US', DATE).getFullYear()).toBe(999);
+    });
+
+    it('should reject the dates that do not exist', () => {
+        expect(parse('31.02.2026', 'ru-RU', DATE)).toBeNull();
+        expect(parse('29.02.2025', 'ru-RU', DATE)).toBeNull();
+        expect(parse('29.02.2024', 'ru-RU', DATE)).toEqual(new Date(2024, 1, 29));
+    });
+
+    it('should reject the text in another format', () => {
+        for (const text of [
+            '',
+            'Jan 16 2024',
+            '2026-02-13',
+            '13.02.2026',
+            '13.02.2026 13:05',
+            '13.02.2026, 13:05 extra'
+        ]) {
+            expect(parse(text, 'ru-RU', FULL), text).toBeNull();
+        }
+    });
+
+    it('should accept any whitespace and no leading zeros', () => {
+        const expected = new Date(2026, 1, 13, 9, 5);
+        expect(parse('13.2.2026,  9:5', 'ru-RU', FULL)).toEqual(expected);
+        expect(parse('13.02.2026,\u00a009:05', 'ru-RU', FULL)).toEqual(expected);
+    });
+
+    it('should take the date of a time format from the base date', () => {
+        expect(parse('13:05', 'ru-RU', TIME)).toEqual(new Date(2020, 4, 17, 13, 5));
+        expect(parse('24:05', 'ru-RU', TIME)).toBeNull();
+    });
+
+    it('should read AM and PM', () => {
+        const at = (hours: number) => new Date(2020, 4, 17, hours, 5);
+        expect(parse('1:05 PM', 'en-US', TIME)).toEqual(at(13));
+        expect(parse('1:05 pm', 'en-US', TIME)).toEqual(at(13));
+        expect(parse('1:05 p', 'en-US', TIME)).toEqual(at(13));
+        expect(parse('1:05 a', 'en-US', TIME)).toEqual(at(1));
+        expect(parse('12:05 AM', 'en-US', TIME)).toEqual(at(0));
+        expect(parse('12:05 PM', 'en-US', TIME)).toEqual(at(12));
+        expect(parse('13:05 PM', 'en-US', TIME)).toBeNull();
+        expect(parse('1:05', 'en-US', TIME)).toBeNull();
+        expect(parse('오후 1:05', 'ko-KR', TIME)).toEqual(at(13));
+    });
+
+    it('should accept the Latin digits for a locale with its own ones', () => {
+        expect(parse('13/2/2026', 'ar-EG', DATE)).toEqual(new Date(2026, 1, 13));
+    });
+
+    it('should read the month names of the format', () => {
+        const format: Intl.DateTimeFormatOptions = {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
+        };
+        expect(parse('Feb 13, 2026', 'en-US', format)).toEqual(new Date(2026, 1, 13));
+        expect(parse('feb 13, 2026', 'en-US', format)).toEqual(new Date(2026, 1, 13));
+        expect(parse('2/13/2026', 'en-US', format)).toBeNull();
+    });
+
+    it('should put a 2-digit year into the century closest to the base date', () => {
+        const format: Intl.DateTimeFormatOptions = {
+            year: '2-digit',
+            month: 'numeric',
+            day: 'numeric'
+        };
+        expect(parse('2/13/26', 'en-US', format)).toEqual(new Date(2026, 1, 13));
+        expect(parse('2/13/99', 'en-US', format)).toEqual(new Date(1999, 1, 13));
+        expect(parse('2/13/2026', 'en-US', format)).toBeNull();
+    });
+
+    it('should reject any text for a calendar other than the Gregorian one', () => {
+        expect(parse('13/2/2569', 'th-TH', DATE)).toBeNull();
+    });
+});
