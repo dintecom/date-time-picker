@@ -7,13 +7,19 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule, ReactiveFormsModule, UntypedFormControl } from '@angular/forms';
 import { OwlDateTimeModule } from './date-time.module';
 import { OwlNativeDateTimeModule } from './adapter/native-date-time.module';
-import { DefaultOptions, OptionsTokens, TypedYearRange } from './options-provider';
+import { OWL_DATE_TIME_LOCALE } from './adapter/date-time-adapter.class';
+import { DefaultOptions, OptionsTokens } from './options-provider';
+import { PickerType } from './date-time.class';
 import { dispatchFakeEvent } from '../../test-helpers';
 
 describe('OwlDateTimeInputDirective', () => {
+    const RU: Provider = { provide: OWL_DATE_TIME_LOCALE, useValue: 'ru-RU' };
+    const NL: Provider = { provide: OWL_DATE_TIME_LOCALE, useValue: 'nl-NL' };
+
     function createComponent<C>(
         component: Type<C>,
-        providers: Provider[] = []
+        providers: Provider[] = [],
+        setup: (instance: C) => void = () => {}
     ): ComponentFixture<C> {
         TestBed.configureTestingModule({
             imports: [
@@ -27,110 +33,250 @@ describe('OwlDateTimeInputDirective', () => {
         }).compileComponents();
 
         const fixture = TestBed.createComponent(component);
+        setup(fixture.componentInstance);
         fixture.detectChanges();
         return fixture;
     }
 
+    function getInput(fixture: ComponentFixture<any>): HTMLInputElement {
+        return fixture.nativeElement.querySelector('input');
+    }
+
     function typeText(fixture: ComponentFixture<any>, text: string): void {
-        const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+        const input = getInput(fixture);
         input.value = text;
         dispatchFakeEvent(input, 'input');
         fixture.detectChanges();
     }
 
-    describe('typedYearRange', () => {
-        const FOUR_DIGITS: TypedYearRange = { min: 1000, max: 9999 };
-
-        it('should accept any parsed year without a range', () => {
-            const fixture = createComponent(SingleInputComponent);
+    describe('without strictFormat', () => {
+        it('should accept any text that the adapter parses', () => {
+            const fixture = createComponent(SingleInputComponent, [], c => c.strict = false);
             const control = fixture.componentInstance.control;
 
-            typeText(fixture, '1/1/12026');
+            typeText(fixture, 'Jan 16 2024');
 
-            expect(control.value.getFullYear()).toBe(12026);
-            expect(control.hasError('owlDateTimeParse')).toBe(false);
+            expect(control.value).toEqual(new Date(2024, 0, 16));
+            expect(control.valid).toBe(true);
         });
 
-        it('should pass null and set owlDateTimeParse for a year above the range', () => {
-            const fixture = createComponent(SingleInputComponent);
-            fixture.componentInstance.range = FOUR_DIGITS;
-            fixture.detectChanges();
+        it('should have no default min and max', () => {
+            const fixture = createComponent(SingleInputComponent, [], c => c.strict = false);
             const control = fixture.componentInstance.control;
 
-            typeText(fixture, '1/1/12026');
+            control.setValue(new Date(999, 0, 1));
 
-            expect(control.value).toBeNull();
-            expect(control.hasError('owlDateTimeParse')).toBe(true);
-            expect(fixture.componentInstance.inputs.length).toBe(1);
-            expect(fixture.componentInstance.inputs[0]).toBeNull();
+            expect(control.valid).toBe(true);
+        });
+    });
+
+    describe('strictFormat', () => {
+        it('should parse the text in the format of the locale', () => {
+            const fixture = createComponent(SingleInputComponent);
+            const control = fixture.componentInstance.control;
+
+            typeText(fixture, '2/13/2026');
+
+            expect(control.value).toEqual(new Date(2026, 1, 13));
+            expect(control.valid).toBe(true);
         });
 
-        it('should pass null and set owlDateTimeParse for a year below the range', () => {
-            const fixture = createComponent(SingleInputComponent);
-            fixture.componentInstance.range = FOUR_DIGITS;
-            fixture.detectChanges();
+        it('should read the day first for a day-first locale', () => {
+            const fixture = createComponent(SingleInputComponent, [RU]);
             const control = fixture.componentInstance.control;
 
-            typeText(fixture, '1/1/202');
+            typeText(fixture, '01.02.2026');
+            expect(control.value).toEqual(new Date(2026, 1, 1));
 
-            expect(control.value).toBeNull();
-            expect(control.hasError('owlDateTimeParse')).toBe(true);
+            typeText(fixture, '13.02.2026');
+            expect(control.value).toEqual(new Date(2026, 1, 13));
+            expect(control.valid).toBe(true);
         });
 
-        it('should accept the years at both ends of the range and keep other text formats', () => {
+        it('should pass null and set owlDateTimeParse for the text in another format', () => {
             const fixture = createComponent(SingleInputComponent);
-            fixture.componentInstance.range = FOUR_DIGITS;
-            fixture.detectChanges();
             const control = fixture.componentInstance.control;
 
-            for (const [text, year] of [
-                ['1/1/1000', 1000],
-                ['12/31/9999', 9999],
-                ['Jan 16 2024', 2024]
-            ] as const) {
+            for (const text of ['Jan 16 2024', '2026-02-13', '2/13/2026, 1:05 PM']) {
+                fixture.componentInstance.inputs = [];
                 typeText(fixture, text);
-                expect(control.value?.getFullYear()).withContext(text).toBe(year);
-                expect(control.valid).withContext(text).toBe(true);
+
+                expect(control.value).withContext(text).toBeNull();
+                expect(control.errors).withContext(text).toEqual({ owlDateTimeParse: { text } });
+                expect(fixture.componentInstance.inputs).withContext(text).toEqual([null]);
             }
         });
 
-        it('should take the range from the global option', () => {
-            const options = DefaultOptions.create();
-            options.typedYearRange = FOUR_DIGITS;
-            const fixture = createComponent(SingleInputComponent, [
-                { provide: OptionsTokens.all, useValue: options }
-            ]);
+        it('should pass null and set owlDateTimeParse unless the year has 4 digits', () => {
+            const fixture = createComponent(SingleInputComponent);
             const control = fixture.componentInstance.control;
 
-            typeText(fixture, '1/1/12026');
+            for (const text of ['1/1/2', '1/1/20', '1/1/202', '1/1/12026']) {
+                typeText(fixture, text);
+
+                expect(control.value).withContext(text).toBeNull();
+                expect(control.hasError('owlDateTimeParse')).withContext(text).toBe(true);
+            }
+
+            typeText(fixture, '1/1/2026');
+            expect(control.value).toEqual(new Date(2026, 0, 1));
+            expect(control.valid).toBe(true);
+        });
+
+        it('should pass null and set owlDateTimeParse for a date that does not exist', () => {
+            const fixture = createComponent(SingleInputComponent);
+            const control = fixture.componentInstance.control;
+
+            typeText(fixture, '2/31/2026');
 
             expect(control.value).toBeNull();
             expect(control.hasError('owlDateTimeParse')).toBe(true);
         });
 
-        it('should let the input override the global option with null', () => {
-            const options = DefaultOptions.create();
-            options.typedYearRange = FOUR_DIGITS;
-            const fixture = createComponent(SingleInputComponent, [
-                { provide: OptionsTokens.all, useValue: options }
-            ]);
-            fixture.componentInstance.range = null;
-            fixture.detectChanges();
+        it('should have no error for an empty text', () => {
+            const fixture = createComponent(SingleInputComponent);
             const control = fixture.componentInstance.control;
 
-            typeText(fixture, '1/1/12026');
+            typeText(fixture, '2/13/20');
+            typeText(fixture, ' ');
 
-            expect(control.value.getFullYear()).toBe(12026);
+            expect(control.value).toBeNull();
+            expect(control.valid).toBe(true);
         });
 
-        it('should check each end in range mode', () => {
+        it('should parse the date and the time', () => {
+            const fixture = createComponent(SingleInputComponent, [], c => c.pickerType = 'both');
+            const control = fixture.componentInstance.control;
+
+            typeText(fixture, '2/13/2026, 1:05 PM');
+
+            expect(control.value).toEqual(new Date(2026, 1, 13, 13, 5));
+            expect(control.valid).toBe(true);
+        });
+
+        it('should keep the date of the value when the time is typed', () => {
+            const fixture = createComponent(SingleInputComponent, [], c => c.pickerType = 'timer');
+            const control = fixture.componentInstance.control;
+            control.setValue(new Date(2020, 4, 17, 8, 30));
+
+            typeText(fixture, '1:05 PM');
+
+            expect(control.value).toEqual(new Date(2020, 4, 17, 13, 5));
+            expect(control.valid).toBe(true);
+        });
+
+        it('should parse back the text that the picker shows', () => {
+            for (const providers of [[], [RU]]) {
+                const fixture = createComponent(SingleInputComponent, providers, c => c.pickerType = 'both');
+                const control = fixture.componentInstance.control;
+                const value = new Date(2026, 1, 13, 13, 5);
+                control.setValue(value);
+                const text = getInput(fixture).value;
+                control.setValue(null);
+
+                typeText(fixture, text);
+
+                expect(control.value).withContext(text).toEqual(value);
+                expect(control.valid).withContext(text).toBe(true);
+                TestBed.resetTestingModule();
+            }
+        });
+
+        it('should parse each end in range mode', () => {
             const fixture = createComponent(RangeInputComponent);
             const control = fixture.componentInstance.control;
 
-            typeText(fixture, '11/1/2026 - 11/30/12026');
+            typeText(fixture, '2/1/2026 - 2/13/2026');
+            expect(control.value).toEqual([new Date(2026, 1, 1), new Date(2026, 1, 13)]);
+            expect(control.valid).toBe(true);
 
-            expect(control.value[0].getFullYear()).toBe(2026);
-            expect(control.value[1]).toBeNull();
+            typeText(fixture, '2/1/2026 - 2/13/20');
+            expect(control.value).toEqual([new Date(2026, 1, 1), null]);
+            expect(control.hasError('owlDateTimeParse')).toBe(true);
+        });
+
+        it('should split the range without spaces around the separator', () => {
+            const fixture = createComponent(RangeInputComponent);
+            const control = fixture.componentInstance.control;
+
+            typeText(fixture, '2/1/2026-2/13/2026');
+
+            expect(control.value).toEqual([new Date(2026, 1, 1), new Date(2026, 1, 13)]);
+            expect(control.valid).toBe(true);
+        });
+
+        it('should split the range of the dates that have the separator inside', () => {
+            const fixture = createComponent(RangeInputComponent, [NL]);
+            const control = fixture.componentInstance.control;
+            const from = new Date(2026, 1, 13);
+            const to = new Date(2026, 1, 14);
+
+            typeText(fixture, '13-2-2026 - 14-2-2026');
+            expect(control.value).toEqual([from, to]);
+            expect(control.valid).toBe(true);
+
+            for (const text of ['13-2-2026', '13-2-2026 -']) {
+                typeText(fixture, text);
+                expect(control.value).withContext(text).toEqual([from, null]);
+                expect(control.valid).withContext(text).toBe(true);
+            }
+
+            typeText(fixture, '13-2-2026-14-2-2026');
+            expect(control.value).toEqual([from, to]);
+            expect(control.valid).toBe(true);
+        });
+
+        it('should parse back the range that the input shows', () => {
+            const fixture = createComponent(RangeInputComponent, [NL]);
+            const control = fixture.componentInstance.control;
+            const value = [new Date(2026, 1, 13), new Date(2026, 1, 14)];
+            control.setValue(value);
+            const text = getInput(fixture).value;
+            control.setValue(null);
+
+            typeText(fixture, text);
+
+            expect(control.value).withContext(text).toEqual(value);
+            expect(control.valid).withContext(text).toBe(true);
+        });
+
+        it('should limit the value to 4-digit years by default', () => {
+            const fixture = createComponent(SingleInputComponent);
+            const control = fixture.componentInstance.control;
+
+            control.setValue(new Date(999, 11, 31));
+            expect(control.hasError('owlDateTimeMin')).toBe(true);
+
+            control.setValue(new Date(1000, 0, 1));
+            expect(control.valid).toBe(true);
+
+            control.setValue(new Date(9999, 11, 31, 23, 59, 59));
+            expect(control.valid).toBe(true);
+
+            control.setValue(new Date(10000, 0, 1));
+            expect(control.hasError('owlDateTimeMax')).toBe(true);
+        });
+
+        it('should let min override the default one', () => {
+            const fixture = createComponent(SingleInputComponent, [], c => c.min = new Date(500, 0, 1));
+            const control = fixture.componentInstance.control;
+
+            control.setValue(new Date(999, 11, 31));
+
+            expect(control.valid).toBe(true);
+        });
+
+        it('should take the default from the global option', () => {
+            const options = DefaultOptions.create();
+            options.strictFormat = true;
+            const fixture = createComponent(GlobalOptionInputComponent, [
+                { provide: OptionsTokens.all, useValue: options }
+            ]);
+            const control = fixture.componentInstance.control;
+
+            typeText(fixture, 'Jan 16 2024');
+
+            expect(control.value).toBeNull();
             expect(control.hasError('owlDateTimeParse')).toBe(true);
         });
     });
@@ -138,26 +284,38 @@ describe('OwlDateTimeInputDirective', () => {
 
 @Component({
     template: `
-        <input [formControl]="control" [owlDateTime]="d" [typedYearRange]="range"
+        <input [formControl]="control" [owlDateTime]="d" [strictFormat]="strict" [min]="min"
                (dateTimeInput)="inputs.push($event.value)">
-        <owl-date-time [pickerType]="'calendar'" #d></owl-date-time>
+        <owl-date-time [pickerType]="pickerType" #d></owl-date-time>
     `,
     standalone: false
 })
 class SingleInputComponent {
     control = new UntypedFormControl(null);
-    range: TypedYearRange | null | undefined = undefined;
+    strict = true;
+    pickerType: PickerType = 'calendar';
+    min: Date | null = null;
     inputs: Date[] = [];
 }
 
 @Component({
     template: `
-        <input [formControl]="control" [owlDateTime]="d" selectMode="range"
-               [typedYearRange]="{ min: 1000, max: 9999 }">
+        <input [formControl]="control" [owlDateTime]="d" selectMode="range" [strictFormat]="true">
         <owl-date-time [pickerType]="'calendar'" #d></owl-date-time>
     `,
     standalone: false
 })
 class RangeInputComponent {
+    control = new UntypedFormControl(null);
+}
+
+@Component({
+    template: `
+        <input [formControl]="control" [owlDateTime]="d">
+        <owl-date-time [pickerType]="'calendar'" #d></owl-date-time>
+    `,
+    standalone: false
+})
+class GlobalOptionInputComponent {
     control = new UntypedFormControl(null);
 }

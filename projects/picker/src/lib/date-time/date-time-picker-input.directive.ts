@@ -8,6 +8,7 @@ import {
     ElementRef,
     EventEmitter,
     forwardRef,
+    inject,
     Inject,
     Input,
     OnDestroy,
@@ -36,8 +37,7 @@ import {
 import { Subscription } from 'rxjs';
 import { SelectMode } from './date-time.class';
 import { coerceBooleanProperty } from '@angular/cdk/coercion';
-import { inject } from '@angular/core';
-import { OptionsTokens, TypedYearRange } from './options-provider';
+import { OptionsTokens } from './options-provider';
 
 export const OWL_DATETIME_VALUE_ACCESSOR: any = {
     provide: NG_VALUE_ACCESSOR,
@@ -141,7 +141,7 @@ export class OwlDateTimeInputDirective<T>
         }
     }
 
-    /** The minimum valid date. With strictFormat, it is year 1 by default. */
+    /** The minimum valid date. With strictFormat, it is year 1000 by default. */
     private _min: T | null;
     @Input()
     get min(): T | null {
@@ -166,8 +166,9 @@ export class OwlDateTimeInputDirective<T>
     }
 
     /**
-     * Whether the typed text must match the display format of the picker (adapter isValidFormat),
-     * otherwise it gets the owlDateTimeParse error. Also limits min and max to 4-digit years.
+     * Whether the typed text is parsed by the display format of the picker (adapter parseStrict).
+     * Any other text gets the owlDateTimeParse error, and the model gets null.
+     * Also limits min and max to 4-digit years, the ones the format can be typed with.
      * Defaults to the strictFormat global option (false).
      */
     private _strictFormat: boolean | undefined;
@@ -184,25 +185,6 @@ export class OwlDateTimeInputDirective<T>
     private readonly options = inject(OptionsTokens.all, { optional: true });
     private strictMin: T;
     private strictMax: T;
-
-    /**
-     * The years a typed date may have, for example { min: 1000, max: 9999 }.
-     * Typed text with a year outside the range gets the owlDateTimeParse error,
-     * and the model gets null, as for text the adapter cannot parse.
-     * Dates picked in the calendar and set from code are not checked.
-     * Defaults to the typedYearRange global option (null, no check).
-     */
-    private _typedYearRange: TypedYearRange | null | undefined;
-    @Input()
-    get typedYearRange(): TypedYearRange | null {
-        return this._typedYearRange !== undefined
-            ? this._typedYearRange
-            : this.options?.typedYearRange ?? null;
-    }
-
-    set typedYearRange(value: TypedYearRange | null) {
-        this._typedYearRange = value;
-    }
 
     /**
      * The picker's select mode
@@ -522,8 +504,8 @@ export class OwlDateTimeInputDirective<T>
             );
         }
 
-        // The strict format allows 4-digit years only
-        this.strictMin = this.dateTimeAdapter.createDate(1, 0, 1, 0, 0, 0);
+        // The strict format has a 4-digit year, and the picker must not give a date that cannot be typed
+        this.strictMin = this.dateTimeAdapter.createDate(1000, 0, 1, 0, 0, 0);
         this.strictMax = this.dateTimeAdapter.createDate(9999, 11, 31, 23, 59, 59);
 
         this.localeSub = this.dateTimeAdapter.localeChanges.subscribe(() => {
@@ -738,40 +720,31 @@ export class OwlDateTimeInputDirective<T>
     }
 
     /**
-     * Whether the input text matches the display format of the picker, checked with strictFormat only.
-     * An empty text is valid, it means no value.
-     */
-    private isValidText(text: string): boolean {
-        return (
-            !text ||
-            !this.strictFormat ||
-            this.dateTimeAdapter.isValidFormat(text, this.dtPicker.formatString)
-        );
-    }
-
-    /**
      * Parse the typed text with the adapter.
-     * A date with a year outside typedYearRange becomes an invalid date,
-     * so the input gets the owlDateTimeParse error and the model gets null.
+     * With strictFormat, the text is parsed by the display format of the picker,
+     * unless the adapter has no strict parsing.
+     * @param current the value the text replaces, the timer takes its date
      */
-    private parseInputText(text: string | null): T | null {
-        const result = this.dateTimeAdapter.parse(
-            text,
-            this.dateTimeFormats.parseInput
-        );
-        const range = this.typedYearRange;
-        if (
-            range &&
-            result &&
-            this.dateTimeAdapter.isValid(result)
-        ) {
-            const year = this.dateTimeAdapter.getYear(result);
-            if (year < range.min || year > range.max) {
-                return this.dateTimeAdapter.invalid();
+    private parseInputText(text: string, current: T | null): T | null {
+        if (this.strictFormat) {
+            const result = this.dateTimeAdapter.parseStrict(
+                text,
+                this.dtPicker.formatString,
+                current
+            );
+            if (result !== undefined) {
+                return result;
             }
         }
 
-        return result;
+        if (this.dtPicker.pickerType === 'timer') {
+            text = this.convertTimeStringToDateTimeString(text, current);
+        }
+
+        return this.dateTimeAdapter.parse(
+            text,
+            this.dateTimeFormats.parseInput
+        );
     }
 
     /**
@@ -797,20 +770,49 @@ export class OwlDateTimeInputDirective<T>
     }
 
     /**
+     * Split the text of range mode into the 'from' and the 'to' texts.
+     * A date may have the separator in it (13-2-2026 - 14-2-2026), so the text is split at
+     * the separator with whitespace around it, as the input writes it. Without such one,
+     * at the middle separator, since both dates have the same number of them inside.
+     */
+    private splitRangeText(text: string): [string, string] {
+        const separator = this.rangeSeparator;
+        const indexes: number[] = [];
+        if (separator) {
+            for (
+                let index = text.indexOf(separator);
+                index >= 0;
+                index = text.indexOf(separator, index + separator.length)
+            ) {
+                indexes.push(index);
+            }
+        }
+
+        const isBlank = (char: string | undefined) => !char || !char.trim();
+        const isSpaced = (index: number) =>
+            isBlank(text[index - 1]) &&
+            isBlank(text[index + separator.length]);
+        const splitAt =
+            indexes.find(isSpaced) ??
+            // An even number of separators: they all are inside the 'from' date
+            (indexes.length % 2 ? indexes[(indexes.length - 1) / 2] : undefined);
+
+        return splitAt === undefined
+            ? [text.trim(), '']
+            : [
+                  text.slice(0, splitAt).trim(),
+                  text.slice(splitAt + separator.length).trim()
+              ];
+    }
+
+    /**
      * Handle input change in single mode
      */
     private changeInputInSingleMode(inputValue: string): void {
         inputValue = (inputValue || '').trim();
-        const validText = this.isValidText(inputValue);
 
-        let value = inputValue;
-        if (this.dtPicker.pickerType === 'timer') {
-            value = this.convertTimeStringToDateTimeString(value, this.value);
-        }
-
-        let result = this.parseInputText(value);
-        this.lastValueValid =
-            validText && (!result || this.dateTimeAdapter.isValid(result));
+        let result = this.parseInputText(inputValue, this.value);
+        this.lastValueValid = !result || this.dateTimeAdapter.isValid(result);
         result = this.getValidDate(result);
 
         // if the newValue is the same as the oldValue, we intend to not fire the valueChange event
@@ -832,23 +834,14 @@ export class OwlDateTimeInputDirective<T>
      */
     private changeInputInRangeFromToMode(inputValue: string): void {
         inputValue = (inputValue || '').trim();
-        const validText = this.isValidText(inputValue);
 
         const originalValue =
             this._selectMode === 'rangeFrom'
                 ? this._values[0]
                 : this._values[1];
 
-        if (this.dtPicker.pickerType === 'timer') {
-            inputValue = this.convertTimeStringToDateTimeString(
-                inputValue,
-                originalValue
-            );
-        }
-
-        let result = this.parseInputText(inputValue);
-        this.lastValueValid =
-            validText && (!result || this.dateTimeAdapter.isValid(result));
+        let result = this.parseInputText(inputValue, originalValue);
+        this.lastValueValid = !result || this.dateTimeAdapter.isValid(result);
         result = this.getValidDate(result);
 
         // if the newValue is the same as the oldValue, we intend to not fire the valueChange event
@@ -880,27 +873,11 @@ export class OwlDateTimeInputDirective<T>
      * Handle input change in range mode
      */
     private changeInputInRangeMode(inputValue: string): void {
-        const selecteds = (inputValue || '').trim().split(this.rangeSeparator);
-        let fromString = (selecteds[0] || '').trim();
-        let toString = (selecteds[1] || '').trim();
-        const validText =
-            this.isValidText(fromString) && this.isValidText(toString);
+        const [fromString, toString] = this.splitRangeText(inputValue || '');
 
-        if (this.dtPicker.pickerType === 'timer') {
-            fromString = this.convertTimeStringToDateTimeString(
-                fromString,
-                this.values[0]
-            );
-            toString = this.convertTimeStringToDateTimeString(
-                toString,
-                this.values[1]
-            );
-        }
-
-        let from = this.parseInputText(fromString);
-        let to = this.parseInputText(toString);
+        let from = this.parseInputText(fromString, this.values[0]);
+        let to = this.parseInputText(toString, this.values[1]);
         this.lastValueValid =
-            validText &&
             (!from || this.dateTimeAdapter.isValid(from)) &&
             (!to || this.dateTimeAdapter.isValid(to));
         from = this.getValidDate(from);

@@ -140,14 +140,6 @@ export abstract class DateTimeAdapter<T> {
     abstract isValid(date: T): boolean;
 
     /**
-     * Checks whether the text matches the parse format.
-     * Used by the strictFormat input, accepts any text unless an adapter overrides it.
-     */
-    isValidFormat(value: string, parseFormat: any): boolean {
-        return true;
-    }
-
-    /**
      * Gets date instance that is not valid.
      */
     abstract invalid(): T;
@@ -220,6 +212,21 @@ export abstract class DateTimeAdapter<T> {
      * Parse a user-provided value to a Date Object
      */
     abstract parse(value: any, parseFormat: any): T | null;
+
+    /**
+     * Parse the text typed into an input that has strictFormat.
+     * The text must be in the display format, the one the picker shows its value in:
+     * an invalid date is returned for any other text, and null for an empty one.
+     * The date fields that the format lacks (the timer has no date) come from the base date, or from today.
+     * Returns undefined if the adapter has no strict parsing (the default), the input uses parse() then.
+     */
+    parseStrict(
+        value: string,
+        displayFormat: any,
+        base?: T | null
+    ): T | null | undefined {
+        return undefined;
+    }
 
     /**
      * Compare two given dates
