@@ -217,7 +217,14 @@ export class NativeDateTimeAdapter extends DateTimeAdapter<Date> {
         if (!value) {
             return null;
         }
-        return parseIntlFormat(value, this.getFormatter(displayFormat), base || undefined) ?? this.invalid();
+        const from = base && this.isValid(base) ? base : this.now();
+        const fields = parseIntlFormat(value, this.getFormatter(displayFormat), this.getYear(from));
+        try {
+            return fields ? this.createDateFromFields(fields, from) : this.invalid();
+        } catch {
+            // The fields make no real date: 31.02.2026
+            return this.invalid();
+        }
     }
 
     /**

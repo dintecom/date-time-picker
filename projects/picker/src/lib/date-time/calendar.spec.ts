@@ -16,7 +16,7 @@ import { provideOwlNativeDateTime } from './adapter/provide-native-date-time';
 import { OwlCalendar } from './calendar';
 import { OwlDateTimeIntl } from './date-time-intl';
 import { By } from '@angular/platform-browser';
-import { DateView, SelectMode } from './date-time-base';
+import { DateView, DateViewType, SelectMode } from './date-time-base';
 
 describe('OwlCalendar', () => {
     beforeEach(() => {
@@ -292,6 +292,36 @@ describe('OwlCalendar', () => {
             expect(createCalendar({ multiyearOnly: true }).currentView()).toBe(DateView.MULTI_YEARS);
             expect(createCalendar({ multiyearOnly: true, startView: DateView.YEAR }).currentView())
                 .toBe(DateView.MULTI_YEARS);
+        });
+
+        // The date that the views give has the day and the time of the picker moment
+        function selectedOf(calendar: OwlCalendar<Date>, view: DateViewType): Date[] {
+            const selected: Date[] = [];
+            calendar.selectedChange.subscribe(date => selected.push(date));
+            calendar.goToDateInView(new Date(2019, MAR, 31, 10, 30, 15), view);
+            return selected;
+        }
+
+        it('should select the first day of the month picked with yearOnly', () => {
+            const calendar = createCalendar({ yearOnly: true });
+
+            expect(selectedOf(calendar, DateView.MONTH)).toEqual([new Date(2019, MAR, 1)]);
+            expect(calendar.currentView()).toBe(DateView.YEAR);
+        });
+
+        it('should select the first day of the year picked with multiyearOnly', () => {
+            const calendar = createCalendar({ multiyearOnly: true });
+
+            expect(selectedOf(calendar, DateView.YEAR)).toEqual([new Date(2019, JAN, 1)]);
+            expect(calendar.currentView()).toBe(DateView.MULTI_YEARS);
+        });
+
+        it('should go to the view of the days of the picked month without yearOnly', () => {
+            const calendar = createCalendar({ startView: DateView.YEAR });
+
+            expect(selectedOf(calendar, DateView.MONTH)).toEqual([]);
+            expect(calendar.currentView()).toBe(DateView.MONTH);
+            expect(calendar.moment()).toEqual(new Date(2019, MAR, 31, 10, 30, 15));
         });
     });
 

@@ -8,6 +8,19 @@ export const OWL_DATE_TIME_LOCALE = new InjectionToken<string>('OWL_DATE_TIME_LO
 });
 
 /**
+ * The fields of a date that are known: typed in a format, or picked in a view of the calendar.
+ * They are the parameters of createDate, the month is 0-based.
+ */
+export interface OwlDateTimeFields {
+    year?: number;
+    month?: number;
+    date?: number;
+    hours?: number;
+    minutes?: number;
+    seconds?: number;
+}
+
+/**
  * Adapts a date implementation to the picker: `T` is the type of a date.
  * The picker reads and builds its dates through the adapter only.
  */
@@ -125,6 +138,33 @@ export abstract class DateTimeAdapter<T> {
         seconds: number
     ): T;
 
+    /**
+     * Creates the date of the known fields. The one rule for the other fields,
+     * for a typed text (parseStrict) as for a month or a year picked in the calendar:
+     * - a field smaller than the known ones starts its period: the month is January, the day is 1,
+     *   the time is 00:00:00. A month, typed as 9/2026 or picked with yearOnly, is September 1, 00:00;
+     * - a field larger than the known ones comes from the base date: the date of a typed time,
+     *   the year of a day and month.
+     * Throws for the fields that make no date (February 31), as createDate does.
+     * @param base The date of the larger fields, today by default
+     */
+    createDateFromFields(fields: OwlDateTimeFields, base: T = this.now()): T {
+        const { year, month, date, hours, minutes, seconds } = fields;
+        // The place of the smallest known field: the fields before it are larger
+        const smallest = [year, month, date, hours, minutes, seconds].reduce<number>(
+            (last, value, index) => (value === undefined ? last : index),
+            0
+        );
+        return this.createDate(
+            year ?? this.getYear(base),
+            month ?? (smallest > 1 ? this.getMonth(base) : 0),
+            date ?? (smallest > 2 ? this.getDate(base) : 1),
+            hours ?? (smallest > 3 ? this.getHours(base) : 0),
+            minutes ?? (smallest > 4 ? this.getMinutes(base) : 0),
+            seconds ?? 0
+        );
+    }
+
     /** Clone the given date */
     abstract clone(date: T): T;
 
@@ -141,8 +181,8 @@ export abstract class DateTimeAdapter<T> {
      * Parse the text typed into an input that has strictFormat.
      * The text must be in the display format, the one the picker shows its value in:
      * an invalid date is returned for any other text, and null for an empty one.
-     * The fields that the format lacks start their period if they are smaller than the typed ones (9/2026 is September 1),
-     * the larger ones come from the base date, or from today (the timer has no date).
+     * The fields that the format lacks follow the rule of createDateFromFields: 9/2026 is September 1,
+     * a time keeps the date of the base date, or of today.
      * Returns undefined if the adapter has no strict parsing (the default), the input uses parse() then.
      */
     parseStrict(_value: string, _displayFormat: unknown, _base?: T | null): T | null | undefined {

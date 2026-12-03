@@ -222,7 +222,12 @@ export class OwlCalendar<T> {
             (yearOnly && view !== DateView.MONTH)) {
             this.setView(view);
         } else {
-            this.dateSelected(date);
+            // There is no view of the smaller fields: the picked month is its first day, the picked year is January 1
+            const adapter = this.dateTimeAdapter;
+            this.dateSelected(adapter.createDateFromFields({
+                year: adapter.getYear(date),
+                month: multiyearOnly ? undefined : adapter.getMonth(date)
+            }));
         }
     }
 

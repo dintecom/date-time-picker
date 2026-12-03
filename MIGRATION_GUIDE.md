@@ -145,6 +145,10 @@ Without `firstDayOfWeek`, the week starts on the day of the locale from the week
 (`getWeekInfo()`: Chrome and Edge 130, Safari 17, Firefox 153 and Firefox ESR 153). The locale data of Angular
 (`registerLocaleData`) is not read for it any more. A locale of no region starts on Monday, as in Intl: it was Sunday.
 
+A month picked with `yearOnly` is its first day, a year picked with `multiyearOnly` is January 1, at 00:00 when
+the picker has no timer: as a month typed with `strictFormat` (`9/2026`). Before, they took the day and the time
+of the current value, or of today.
+
 `owl-hour-input` takes a typed hour as it is in the 24-hour mode. Before, it added 12 to an hour
 typed in the afternoon in this mode too.
 
@@ -163,6 +167,8 @@ of `DateTimeAdapter` are removed, as is `useUtcForDisplay` of the pre-made adapt
 `differenceInCalendarDays()` returns `number | null`, `null` when a date is invalid, as the pre-made adapters did.
 `isEqual()` and `isSameDay()` take `T | null`, the picker passes `null` for no date. An adapter that declares `T`
 still compiles, its methods only need to return `false` for `null`.
+`createDateFromFields()` is new: the date of the fields that are known (`OwlDateTimeFields`), for a `parseStrict()`
+of an adapter. A missing field smaller than them starts its period, a larger one comes from the base date.
 
 The library is compiled in the strict mode of TypeScript: its types say `| null` where a value can be `null`,
 so an application in the strict mode may need to check for it, as in `selected()` of the picker.

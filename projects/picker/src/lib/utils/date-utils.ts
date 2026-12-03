@@ -1,3 +1,4 @@
+import type { OwlDateTimeFields } from '../date-time/adapter/date-time-adapter';
 
 /**
  * Creates a date with the given year, month, date, hour, minute and second. Does not allow over/under-flow of the
@@ -100,26 +101,25 @@ type IntlField =
     | 'dayPeriod';
 
 /**
- * Parses the text that the formatter writes,
+ * Reads the fields of the text that the formatter writes,
  * e.g. `13.02.2026, 13:05` for `ru-RU` and the full input format.
  * The text is read by the same formatter that displays the date,
  * so the day and the month are never swapped, unlike with Date.parse.
- * Returns null if the text does not match the format or is not a real date (31.02.2026).
+ * Returns the typed fields only, the adapter makes the date of them (createDateFromFields):
+ * the fields may make no real date (31.02.2026). Returns null if the text does not match the format.
  * - The year needs all its digits: 4, or 2 for a 2-digit year format.
  * - Whitespace in the format matches any whitespace,
  *   since Intl puts non-breaking spaces where the user types plain ones.
  * - Digits may be the locale's own or the Latin ones.
- * - The fields that the format lacks start their period if they are smaller than the typed ones:
- *   the month and the day are 1, the time is 0 (`9/2026` is September 1, 00:00).
- *   The ones larger than the typed ones come from `base`: the date of a time format, the year of a day and month format.
  * - Only the Gregorian calendar is supported, any text is rejected for the other ones.
  * @param dtf the formatter the adapter displays the date with, it must be in the UTC time zone
+ * @param baseYear the year that a 2-digit year is the closest to
  */
 export function parseIntlFormat(
     value: string,
     dtf: Intl.DateTimeFormat,
-    base: Date = new Date()
-): Date | null {
+    baseYear: number = new Date().getFullYear()
+): OwlDateTimeFields | null {
     const {
         locale,
         calendar,
@@ -227,54 +227,47 @@ export function parseIntlFormat(
         const index = fields.indexOf(field);
         return index < 0 ? undefined : match[index + 1];
     };
-    const numberOf = (field: IntlField, missing: number): number => {
+    const numberOf = (field: IntlField): number | undefined => {
         const text = textOf(field);
-        return text === undefined ? missing : Number(text);
+        return text === undefined ? undefined : Number(text);
     };
 
-    let year = numberOf('year', base.getFullYear());
-    if (twoDigitYear) {
+    let year = numberOf('year');
+    if (year !== undefined && twoDigitYear) {
         // The century that puts the year closest to the base one
-        year += Math.round((base.getFullYear() - year) / 100) * 100;
+        year += Math.round((baseYear - year) / 100) * 100;
     }
-
-    // A missing field smaller than the typed ones starts its period: 9/2026 is September 1.
-    // A missing field larger than them comes from the base date: the timer keeps the date of the value.
-    const hasTime = fields.some(field => field === 'hour' || field === 'minute' || field === 'second');
-    const hasDay = hasTime || fields.includes('day');
 
     const monthText = textOf('month');
     const month =
         monthText === undefined
-            ? hasDay ? base.getMonth() : 0
+            ? undefined
             : monthNames
                 ? monthNames.indexOf(toKey(monthText))
                 : Number(monthText) - 1;
 
-    let hours = numberOf('hour', 0);
+    let hours = numberOf('hour');
     const dayPeriod = textOf('dayPeriod');
-    if (dayPeriod !== undefined && (hourCycle === 'h12' || hourCycle === 'h11')) {
-        const period = toKey(dayPeriod);
-        const isPm =
-            period === dayPeriods[1] ||
-            (period !== dayPeriods[0] && period.startsWith('p'));
-        hours = (hours % 12) + (isPm ? 12 : 0);
-    } else if (hourCycle === 'h24') {
-        hours = hours % 24;
+    if (hours !== undefined) {
+        if (dayPeriod !== undefined && (hourCycle === 'h12' || hourCycle === 'h11')) {
+            const period = toKey(dayPeriod);
+            const isPm =
+                period === dayPeriods[1] ||
+                (period !== dayPeriods[0] && period.startsWith('p'));
+            hours = (hours % 12) + (isPm ? 12 : 0);
+        } else if (hourCycle === 'h24') {
+            hours = hours % 24;
+        }
     }
 
-    try {
-        return createDate(
-            year,
-            month,
-            numberOf('day', hasTime ? base.getDate() : 1),
-            hours,
-            numberOf('minute', 0),
-            numberOf('second', 0)
-        );
-    } catch {
-        return null;
-    }
+    return {
+        year,
+        month,
+        date: numberOf('day'),
+        hours,
+        minutes: numberOf('minute'),
+        seconds: numberOf('second')
+    };
 }
 
 /** Replaces the digits of the numbering system with the Latin ones, e.g. `٢٠٢٦` with `2026`. */

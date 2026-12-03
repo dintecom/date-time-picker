@@ -15,6 +15,7 @@ export {
   OWL_DATE_TIME_LOCALE,
   DateTimeAdapter
 } from './lib/date-time/adapter/date-time-adapter';
+export type { OwlDateTimeFields } from './lib/date-time/adapter/date-time-adapter';
 export { OWL_DATE_TIME_FORMATS } from './lib/date-time/adapter/date-time-format';
 export type { OwlDateTimeFormats } from './lib/date-time/adapter/date-time-format';
 export { NativeDateTimeAdapter } from './lib/date-time/adapter/native-date-time-adapter';

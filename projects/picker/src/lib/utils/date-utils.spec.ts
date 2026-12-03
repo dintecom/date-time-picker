@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { NativeDateTimeAdapter } from '../date-time/adapter/native-date-time-adapter';
 import { getFirstDayOfWeek, getIsoWeek, parseIntlFormat } from './date-utils';
 
 describe('parseIntlFormat', () => {
@@ -27,13 +29,28 @@ describe('parseIntlFormat', () => {
         return new Intl.DateTimeFormat(locale, { ...format, timeZone: 'utc' });
     }
 
+    // The date that the native adapter makes of the typed fields, null for a text it does not take
     function parse(
         text: string,
         locale: string,
-        format: Intl.DateTimeFormatOptions
+        format: Intl.DateTimeFormatOptions,
+        base = BASE
     ): Date | null {
-        return parseIntlFormat(text, createFormatter(locale, format), BASE);
+        const adapter = TestBed.runInInjectionContext(() => new NativeDateTimeAdapter());
+        adapter.setLocale(locale);
+        const date = adapter.parseStrict(text, format, base);
+        return date && adapter.isValid(date) ? date : null;
     }
+
+    it('should return the typed fields only', () => {
+        const fieldsOf = (text: string, format: Intl.DateTimeFormatOptions) =>
+            parseIntlFormat(text, createFormatter('en-US', format));
+
+        expect(fieldsOf('9/2026', { year: 'numeric', month: 'numeric' })).toEqual({ year: 2026, month: 8 });
+        expect(fieldsOf('1:05 PM', TIME)).toEqual({ hours: 13, minutes: 5 });
+        expect(fieldsOf('2/31/2026', DATE)).toEqual({ year: 2026, month: 1, date: 31 });
+        expect(fieldsOf('2/31', DATE)).toBeNull();
+    });
 
     it('should read the day and the month in the order of the locale', () => {
         expect(parse('1/2/2026', 'en-US', DATE)).toEqual(new Date(2026, 0, 2));
@@ -106,7 +123,7 @@ describe('parseIntlFormat', () => {
         // The base date has every field, none of them may leak into the smaller ones
         const base = new Date(2026, 0, 31, 23, 59, 58, 999);
         const parseAt = (text: string, format: Intl.DateTimeFormatOptions) =>
-            parseIntlFormat(text, createFormatter('en-US', format), base);
+            parse(text, 'en-US', format, base);
 
         expect(parseAt('9/2026', { year: 'numeric', month: 'numeric' })).toEqual(new Date(2026, 8, 1));
         expect(parseAt('2/2026', { year: 'numeric', month: 'numeric' })).toEqual(new Date(2026, 1, 1));
@@ -118,7 +135,7 @@ describe('parseIntlFormat', () => {
     it('should take the fields larger than the typed ones from the base date', () => {
         const base = new Date(2026, 0, 31, 23, 59, 58, 999);
         const parseAt = (text: string, format: Intl.DateTimeFormatOptions) =>
-            parseIntlFormat(text, createFormatter('en-US', format), base);
+            parse(text, 'en-US', format, base);
 
         expect(parseAt('1:05 PM', TIME)).toEqual(new Date(2026, 0, 31, 13, 5));
         expect(parseAt('2/13', { month: 'numeric', day: 'numeric' })).toEqual(new Date(2026, 1, 13));
