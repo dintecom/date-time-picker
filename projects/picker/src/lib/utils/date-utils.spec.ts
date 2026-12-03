@@ -102,6 +102,28 @@ describe('parseIntlFormat', () => {
         expect(parse('24:05', 'ru-RU', TIME)).toBeNull();
     });
 
+    it('should start the period of the fields smaller than the typed ones', () => {
+        // The base date has every field, none of them may leak into the smaller ones
+        const base = new Date(2026, 0, 31, 23, 59, 58, 999);
+        const parseAt = (text: string, format: Intl.DateTimeFormatOptions) =>
+            parseIntlFormat(text, createFormatter('en-US', format), base);
+
+        expect(parseAt('9/2026', { year: 'numeric', month: 'numeric' })).toEqual(new Date(2026, 8, 1));
+        expect(parseAt('2/2026', { year: 'numeric', month: 'numeric' })).toEqual(new Date(2026, 1, 1));
+        expect(parseAt('2024', { year: 'numeric' })).toEqual(new Date(2024, 0, 1));
+        expect(parseAt('2/13/2026', DATE)).toEqual(new Date(2026, 1, 13));
+        expect(parseAt('2/13/2026, 1:05 PM', FULL)).toEqual(new Date(2026, 1, 13, 13, 5));
+    });
+
+    it('should take the fields larger than the typed ones from the base date', () => {
+        const base = new Date(2026, 0, 31, 23, 59, 58, 999);
+        const parseAt = (text: string, format: Intl.DateTimeFormatOptions) =>
+            parseIntlFormat(text, createFormatter('en-US', format), base);
+
+        expect(parseAt('1:05 PM', TIME)).toEqual(new Date(2026, 0, 31, 13, 5));
+        expect(parseAt('2/13', { month: 'numeric', day: 'numeric' })).toEqual(new Date(2026, 1, 13));
+    });
+
     it('should read AM and PM', () => {
         const at = (hours: number) => new Date(2020, 4, 17, hours, 5);
         expect(parse('1:05 PM', 'en-US', TIME)).toEqual(at(13));

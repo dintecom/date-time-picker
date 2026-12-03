@@ -109,7 +109,9 @@ type IntlField =
  * - Whitespace in the format matches any whitespace,
  *   since Intl puts non-breaking spaces where the user types plain ones.
  * - Digits may be the locale's own or the Latin ones.
- * - The date fields that the format lacks come from `base`, the time fields are 0.
+ * - The fields that the format lacks start their period if they are smaller than the typed ones:
+ *   the month and the day are 1, the time is 0 (`9/2026` is September 1, 00:00).
+ *   The ones larger than the typed ones come from `base`: the date of a time format, the year of a day and month format.
  * - Only the Gregorian calendar is supported, any text is rejected for the other ones.
  * @param dtf the formatter the adapter displays the date with, it must be in the UTC time zone
  */
@@ -236,10 +238,15 @@ export function parseIntlFormat(
         year += Math.round((base.getFullYear() - year) / 100) * 100;
     }
 
+    // A missing field smaller than the typed ones starts its period: 9/2026 is September 1.
+    // A missing field larger than them comes from the base date: the timer keeps the date of the value.
+    const hasTime = fields.some(field => field === 'hour' || field === 'minute' || field === 'second');
+    const hasDay = hasTime || fields.includes('day');
+
     const monthText = textOf('month');
     const month =
         monthText === undefined
-            ? base.getMonth()
+            ? hasDay ? base.getMonth() : 0
             : monthNames
                 ? monthNames.indexOf(toKey(monthText))
                 : Number(monthText) - 1;
@@ -260,7 +267,7 @@ export function parseIntlFormat(
         return createDate(
             year,
             month,
-            numberOf('day', base.getDate()),
+            numberOf('day', hasTime ? base.getDate() : 1),
             hours,
             numberOf('minute', 0),
             numberOf('second', 0)

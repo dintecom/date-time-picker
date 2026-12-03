@@ -141,7 +141,8 @@ export abstract class DateTimeAdapter<T> {
      * Parse the text typed into an input that has strictFormat.
      * The text must be in the display format, the one the picker shows its value in:
      * an invalid date is returned for any other text, and null for an empty one.
-     * The date fields that the format lacks (the timer has no date) come from the base date, or from today.
+     * The fields that the format lacks start their period if they are smaller than the typed ones (9/2026 is September 1),
+     * the larger ones come from the base date, or from today (the timer has no date).
      * Returns undefined if the adapter has no strict parsing (the default), the input uses parse() then.
      */
     parseStrict(_value: string, _displayFormat: unknown, _base?: T | null): T | null | undefined {
