@@ -19,7 +19,7 @@
         "type": "git",
         "url": "git+https://github.com/dintecom/ngx-datetime-picker.git"
     },
-    "homepage": "https://github.com/dintecom/ngx-datetime-picker",
+    "homepage": "https://dintecom.github.io/ngx-datetime-picker/",
     "publishConfig": {
         "access": "public"
     },
