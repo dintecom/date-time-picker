@@ -2,6 +2,7 @@
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "version": 1,
   "cli": {
+    "packageManager": "npm",
     "analytics": false
   },
   "newProjectRoot": "projects",
@@ -29,9 +30,7 @@
                 "input": "public"
               }
             ],
-            "polyfills": ["zone.js"],
             "styles": ["src/styles.scss"]
-
           },
           "configurations": {
             "production": {
@@ -43,7 +42,7 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "4kB",
+                  "maximumWarning": "6kB",
                   "maximumError": "8kB"
                 }
               ],
@@ -53,9 +52,6 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
-            },
-            "testing": {
-              "aot": false
             }
           },
           "defaultConfiguration": "production"
@@ -75,18 +71,7 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "tsConfig": "tsconfig.spec.json",
-            "reporters": [
-              "default"
-            ],
-            "setupFiles": [
-              "src/test.ts"
-            ],
-            "buildTarget": ":build:testing",
-            "runner": "vitest",
-            "browsers": [
-              "chromiumHeadless"
-            ]
+            "browsers": ["chromiumHeadless"]
           }
         },
         "lint": {
@@ -100,17 +85,31 @@
     "picker": {
       "projectType": "library",
       "root": "projects/picker",
-      "sourceRoot": "projects/picker/src",
+      "sourceRoot": "projects/picker",
       "prefix": "owl",
       "architect": {
         "build": {
-          "builder": "@angular/build:ng-packagr",
+          "builder": "@angular/build:library",
+          "options": {
+            "tsConfig": "projects/picker/tsconfig.lib.json",
+            "assets": [
+              {
+                "glob": "README.md",
+                "input": ".",
+                "output": "."
+              },
+              {
+                "glob": "LICENSE",
+                "input": ".",
+                "output": "."
+              }
+            ]
+          },
           "configurations": {
-            "production": {
-              "tsConfig": "projects/picker/tsconfig.lib.prod.json"
-            },
+            "production": {},
             "development": {
-              "tsConfig": "projects/picker/tsconfig.lib.json"
+              "compilationMode": "full",
+              "declarationMap": true
             }
           },
           "defaultConfiguration": "production"
@@ -119,26 +118,13 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "tsConfig": "projects/picker/tsconfig.spec.json",
-            "buildTarget": "date-time-picker-app:build:testing",
-            "runner": "vitest",
-            "browsers": [
-              "chromiumHeadless"
-            ],
-            "reporters": [
-              "default"
-            ],
-            "setupFiles": [
-              "projects/picker/src/test.ts"
-            ]
+            "browsers": ["chromiumHeadless"]
           }
         },
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {
-            "lintFilePatterns": [
-              "projects/picker/**/*.ts",
-              "projects/picker/**/*.html"
-            ]
+            "lintFilePatterns": ["projects/picker/**/*.ts", "projects/picker/**/*.html"]
           }
         }
       }

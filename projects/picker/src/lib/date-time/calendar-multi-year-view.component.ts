@@ -1,210 +1,67 @@
-/**
- * calendar-multi-year-view.component
- */
-
-import { AfterContentInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnInit, inject, output, viewChild } from '@angular/core';
-import { DateTimeAdapter } from './adapter/date-time-adapter.class';
-import { CalendarCell, OwlCalendarBodyComponent } from './calendar-body.component';
-import { SelectMode } from './date-time.class';
 import {
-    DOWN_ARROW,
-    END,
-    ENTER,
-    HOME,
-    LEFT_ARROW,
-    PAGE_DOWN,
-    PAGE_UP,
-    RIGHT_ARROW,
-    UP_ARROW
-} from '@angular/cdk/keycodes';
+    Component,
+    computed,
+    inject,
+    input,
+    linkedSignal,
+    output,
+    viewChild
+} from '@angular/core';
+import { injectDateTimeAdapter } from './adapter/date-time-adapter.class';
+import { CalendarCell, OwlCalendarBodyComponent } from './calendar-body.component';
+import { dateInput, SelectMode } from './date-time.class';
 import { OwlDateTimeIntl } from './date-time-picker-intl.service';
-import { OptionsTokens, Options } from './options-provider';
+import { OWL_DATE_TIME_OPTIONS } from './options';
 
 @Component({
     selector: 'owl-date-time-multi-year-view',
     templateUrl: './calendar-multi-year-view.component.html',
-    styleUrls: ['./calendar-multi-year-view.component.scss'],
     host: {
-        '[class.owl-dt-calendar-view]': 'owlDTCalendarView',
-        '[class.owl-dt-calendar-multi-year-view]': 'owlDTCalendarMultiYearView'
+        class: 'owl-dt-calendar-view owl-dt-calendar-multi-year-view'
     },
-    preserveWhitespaces: false,
-    changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [OwlCalendarBodyComponent],
+    imports: [OwlCalendarBodyComponent]
 })
+export class OwlMultiYearViewComponent<T> {
+    private readonly pickerIntl = inject(OwlDateTimeIntl);
 
-export class OwlMultiYearViewComponent<T> implements OnInit, AfterContentInit {
-    private cdRef = inject(ChangeDetectorRef);
-    private pickerIntl = inject(OwlDateTimeIntl);
-    private dateTimeAdapter = inject<DateTimeAdapter<T>>(DateTimeAdapter, { optional: true })!;
-    private options = inject(OptionsTokens.multiYear);
+    private readonly dateTimeAdapter = injectDateTimeAdapter<T>();
+    private readonly toDate = dateInput(this.dateTimeAdapter);
 
+    /** The grid of the view, from the multiYear option */
+    readonly grid = inject(OWL_DATE_TIME_OPTIONS).multiYear;
 
-    /**
-     * The select mode of the picker;
-     * */
-    private _selectMode: SelectMode = 'single';
-    @Input()
-    get selectMode(): SelectMode {
-        return this._selectMode;
-    }
+    /** The number of years on a page of the view */
+    private readonly pageSize = this.grid.yearsPerRow * this.grid.yearRows;
 
-    set selectMode( val: SelectMode ) {
-        this._selectMode = val;
-        if (this.initiated) {
-            this.setSelectedYears();
-            this.cdRef.markForCheck();
-        }
-    }
+    /** The select mode of the picker */
+    readonly selectMode = input<SelectMode>('single');
 
     /** The currently selected date. */
-    private _selected: T | null;
-    @Input()
-    get selected(): T | null {
-        return this._selected;
-    }
+    readonly selected = input<T | null, unknown>(null, { transform: this.toDate });
 
-    set selected( value: T | null ) {
-        const oldSelected = this._selected;
-        value = this.dateTimeAdapter.deserialize(value);
-        this._selected = this.getValidDate(value);
+    /** The selected dates in the range modes */
+    readonly selecteds = input<(T | null)[], unknown[] | null | undefined>([], {
+        transform: values => (values ?? []).map(value => this.toDate(value))
+    });
 
-        if (!this.dateTimeAdapter.isSameDay(oldSelected, this._selected)) {
-            this.setSelectedYears();
-        }
-    }
+    /** The date the view shows the page of years of and the active cell for */
+    readonly pickerMoment = input<T, unknown>(this.dateTimeAdapter.now(), {
+        transform: value => this.toDate(value) ?? this.dateTimeAdapter.now()
+    });
 
-    private _selecteds: T[] = [];
-    @Input()
-    get selecteds(): T[] {
-        return this._selecteds;
-    }
-
-    set selecteds( values: T[] ) {
-        this._selecteds = values.map(( v ) => {
-            v = this.dateTimeAdapter.deserialize(v);
-            return this.getValidDate(v);
-        });
-        this.setSelectedYears();
-    }
-
-    private _pickerMoment: T | null;
-    @Input()
-    get pickerMoment() {
-        return this._pickerMoment;
-    }
-
-    set pickerMoment( value: T ) {
-        const oldMoment = this._pickerMoment;
-        value = this.dateTimeAdapter.deserialize(value);
-        this._pickerMoment = this.getValidDate(value) || this.dateTimeAdapter.now();
-
-        if (oldMoment && this._pickerMoment &&
-            !this.isSameYearList(oldMoment, this._pickerMoment)) {
-            this.generateYearList();
-        }
-    }
-
-    /**
-     * A function used to filter which dates are selectable
-     * */
-    private _dateFilter: ( date: T ) => boolean;
-    @Input()
-    get dateFilter() {
-        return this._dateFilter;
-    }
-
-    set dateFilter( filter: ( date: T ) => boolean ) {
-        this._dateFilter = filter;
-        if (this.initiated) {
-            this.generateYearList();
-        }
-    }
+    /** A function used to filter which dates are selectable */
+    readonly dateFilter = input<((date: T) => boolean) | null | undefined>(null);
 
     /** The minimum selectable date. */
-    private _minDate: T | null;
-    @Input()
-    get minDate(): T | null {
-        return this._minDate;
-    }
-
-    set minDate( value: T | null ) {
-        value = this.dateTimeAdapter.deserialize(value);
-        this._minDate = this.getValidDate(value);
-        if (this.initiated) {
-            this.generateYearList();
-        }
-    }
+    readonly minDate = input<T | null, unknown>(null, { transform: this.toDate });
 
     /** The maximum selectable date. */
-    private _maxDate: T | null;
-    @Input()
-    get maxDate(): T | null {
-        return this._maxDate;
-    }
+    readonly maxDate = input<T | null, unknown>(null, { transform: this.toDate });
 
-    set maxDate( value: T | null ) {
-        value = this.dateTimeAdapter.deserialize(value);
-        this._maxDate = this.getValidDate(value);
-        if (this.initiated) {
-            this.generateYearList();
-        }
-    }
+    /** Emits the picker moment in the selected year */
+    readonly selectedChange = output<T>();
 
-    private _todayYear: number;
-    get todayYear(): number {
-        return this._todayYear;
-    }
-
-    private _years: CalendarCell[][];
-    get years() {
-        return this._years;
-    }
-
-    private _selectedYears: number[];
-    get selectedYears(): number[] {
-        return this._selectedYears;
-    }
-
-    private initiated = false;
-
-    get isInSingleMode(): boolean {
-        return this.selectMode === 'single';
-    }
-
-    get isInRangeMode(): boolean {
-        return this.selectMode === 'range' || this.selectMode === 'rangeFrom'
-            || this.selectMode === 'rangeTo';
-    }
-
-    get activeCell(): number {
-        if (this._pickerMoment) {
-            return this.dateTimeAdapter.getYear(this._pickerMoment) % (this.options.yearsPerRow * this.options.yearRows);
-        }
-    }
-
-    get tableHeader(): string {
-        if (this._years && this._years.length > 0) {
-            return `${this._years[0][0].displayValue} - ${this._years[this.options.yearRows - 1][this.options.yearsPerRow - 1].displayValue}`;
-        }
-    }
-
-    get prevButtonLabel(): string {
-        return this.pickerIntl.prevMultiYearLabel;
-    }
-
-    get nextButtonLabel(): string {
-        return this.pickerIntl.nextMultiYearLabel;
-    }
-
-    /**
-     * Callback to invoke when a new month is selected
-     * */
-    readonly change = output<T>();
-
-    /**
-     * Emits the selected year. This doesn't imply a change on the selected date
-     * */
+    /** Emits the selected year. This doesn't imply a change on the selected date */
     readonly yearSelected = output<T>();
 
     /** Emits when any date is activated. */
@@ -214,220 +71,201 @@ export class OwlMultiYearViewComponent<T> implements OnInit, AfterContentInit {
     readonly keyboardEnter = output<void>();
 
     /** The body of calendar table */
-    readonly calendarBodyElm = viewChild(OwlCalendarBodyComponent);
-
-    get owlDTCalendarView(): boolean {
-        return true;
-    }
-
-    get owlDTCalendarMultiYearView(): boolean {
-        return true;
-    }
-
-    public ngOnInit() {
-    }
-
-    public ngAfterContentInit(): void {
-        this._todayYear = this.dateTimeAdapter.getYear(this.dateTimeAdapter.now());
-        this.generateYearList();
-        this.initiated = true;
-    }
+    readonly calendarBodyElm = viewChild.required(OwlCalendarBodyComponent);
 
     /**
-     * Handle a calendarCell selected
+     * The date the view shows: the picker moment, or the page the arrow buttons moved to.
+     * A new picker moment resets it.
      */
-    public selectCalendarCell( cell: CalendarCell ): void {
+    private readonly moment = linkedSignal(() => this.pickerMoment());
+
+    /** The first year of the page the view shows */
+    private readonly firstYear = computed(() => {
+        const year = this.dateTimeAdapter.getYear(this.moment());
+        return year - this.mod(year, this.pageSize);
+    });
+
+    readonly years = computed(() => {
+        const firstYear = this.firstYear();
+        const years: CalendarCell[][] = [];
+        for (let i = 0; i < this.grid.yearRows; i++) {
+            const row: CalendarCell[] = [];
+            for (let j = 0; j < this.grid.yearsPerRow; j++) {
+                row.push(this.createYearCell(firstYear + j + i * this.grid.yearsPerRow));
+            }
+            years.push(row);
+        }
+        return years;
+    });
+
+    readonly todayYear = this.dateTimeAdapter.getYear(this.dateTimeAdapter.now());
+
+    readonly selectedYears = computed<(number | null)[]>(() => {
+        if (this.selectMode() === 'single') {
+            const selected = this.selected();
+            return selected ? [this.dateTimeAdapter.getYear(selected)] : [];
+        }
+        return this.selecteds().map(selected =>
+            selected && this.dateTimeAdapter.isValid(selected)
+                ? this.dateTimeAdapter.getYear(selected)
+                : null
+        );
+    });
+
+    readonly activeCell = computed(() =>
+        this.mod(this.dateTimeAdapter.getYear(this.moment()), this.pageSize)
+    );
+
+    readonly tableHeader = computed(() => {
+        const firstYear = this.firstYear();
+        return `${firstYear} - ${firstYear + this.pageSize - 1}`;
+    });
+
+    /** Whether the previous page button is enabled: the page is not the one of the min date */
+    protected readonly previousEnabled = computed(() => {
+        const minDate = this.minDate();
+        return !minDate || !this.isSameYearList(this.moment(), minDate);
+    });
+
+    /** Whether the next page button is enabled: the page is not the one of the max date */
+    protected readonly nextEnabled = computed(() => {
+        const maxDate = this.maxDate();
+        return !maxDate || !this.isSameYearList(this.moment(), maxDate);
+    });
+
+    readonly prevButtonLabel = computed(() =>
+        this.pickerIntl.labels().prevMultiYearLabel.replace('{count}', String(this.pageSize))
+    );
+
+    readonly nextButtonLabel = computed(() =>
+        this.pickerIntl.labels().nextMultiYearLabel.replace('{count}', String(this.pageSize))
+    );
+
+    selectCalendarCell(cell: CalendarCell): void {
         this.selectYear(cell.value);
     }
 
-    private selectYear( year: number ): void {
-        this.yearSelected.emit(this.dateTimeAdapter.createDate(year, this.dateTimeAdapter.firstMonthOfTheYear, 1));
-        const firstDateOfMonth = this.dateTimeAdapter.createDate(
-            year,
-            this.dateTimeAdapter.getMonth(this.pickerMoment),
-            1
+    private selectYear(year: number): void {
+        const moment = this.moment();
+        this.yearSelected.emit(this.dateTimeAdapter.createDate(year, 0, 1));
+        const month = this.dateTimeAdapter.getMonth(moment);
+        const daysInMonth = this.dateTimeAdapter.getNumDaysInMonth(
+            this.dateTimeAdapter.createDate(year, month, 1)
         );
-        const daysInMonth = this.dateTimeAdapter.getNumDaysInMonth(firstDateOfMonth);
         const selected = this.dateTimeAdapter.createDate(
             year,
-            this.dateTimeAdapter.getMonth(this.pickerMoment),
-            Math.min(daysInMonth, this.dateTimeAdapter.getDate(this.pickerMoment)),
-            this.dateTimeAdapter.getHours(this.pickerMoment),
-            this.dateTimeAdapter.getMinutes(this.pickerMoment),
-            this.dateTimeAdapter.getSeconds(this.pickerMoment),
+            month,
+            Math.min(daysInMonth, this.dateTimeAdapter.getDate(moment)),
+            this.dateTimeAdapter.getHours(moment),
+            this.dateTimeAdapter.getMinutes(moment),
+            this.dateTimeAdapter.getSeconds(moment),
         );
 
-        this.change.emit(selected);
+        this.selectedChange.emit(selected);
     }
 
-    /**
-     * Generate the previous year list
-     * */
-    public prevYearList( event: any ): void {
-        this._pickerMoment = this.dateTimeAdapter.addCalendarYears(this.pickerMoment, -1 * this.options.yearsPerRow * this.options.yearRows);
-        this.generateYearList();
+    /** Show the previous page of years */
+    prevYearList(event: Event): void {
+        this.moment.update(moment => this.dateTimeAdapter.addCalendarYears(moment, -this.pageSize));
         event.preventDefault();
     }
 
-    /**
-     * Generate the next year list
-     * */
-    public nextYearList( event: any ): void {
-        this._pickerMoment = this.dateTimeAdapter.addCalendarYears(this.pickerMoment, this.options.yearsPerRow * this.options.yearRows);
-        this.generateYearList();
+    /** Show the next page of years */
+    nextYearList(event: Event): void {
+        this.moment.update(moment => this.dateTimeAdapter.addCalendarYears(moment, this.pageSize));
         event.preventDefault();
     }
 
-    public generateYearList(): void {
-        this._years = [];
-
-        const pickerMomentYear = this.dateTimeAdapter.getYear(this._pickerMoment);
-        const offset = pickerMomentYear % (this.options.yearsPerRow * this.options.yearRows);
-
-        for (let i = 0; i < this.options.yearRows; i++) {
-            const row = [];
-
-            for (let j = 0; j < this.options.yearsPerRow; j++) {
-                const year = pickerMomentYear - offset + (j + i * this.options.yearsPerRow);
-                const yearCell = this.createYearCell(year);
-                row.push(yearCell);
-            }
-
-            this._years.push(row);
-        }
-
-        return;
-
-    }
-
-    /** Whether the previous period button is enabled. */
-    public previousEnabled(): boolean {
-        if (!this.minDate) {
-            return true;
-        }
-        return !this.minDate || !this.isSameYearList(this._pickerMoment, this.minDate);
-    }
-
-    /** Whether the next period button is enabled. */
-    public nextEnabled(): boolean {
-        return !this.maxDate || !this.isSameYearList(this._pickerMoment, this.maxDate);
-    }
-
-    public handleCalendarKeydown( event: KeyboardEvent ): void {
-        let moment;
-        switch (event.keyCode) {
+    handleCalendarKeydown(event: KeyboardEvent): void {
+        const adapter = this.dateTimeAdapter;
+        const moment = this.moment();
+        const year = adapter.getYear(moment);
+        let next: T | undefined;
+        switch (event.key) {
             // minus 1 year
-            case LEFT_ARROW:
-                moment = this.dateTimeAdapter.addCalendarYears(this._pickerMoment, -1);
-                this.pickerMomentChange.emit(moment);
+            case 'ArrowLeft':
+                next = adapter.addCalendarYears(moment, -1);
                 break;
 
             // add 1 year
-            case RIGHT_ARROW:
-                moment = this.dateTimeAdapter.addCalendarYears(this._pickerMoment, 1);
-                this.pickerMomentChange.emit(moment);
+            case 'ArrowRight':
+                next = adapter.addCalendarYears(moment, 1);
                 break;
 
-            // minus 3 years
-            case UP_ARROW:
-                moment = this.dateTimeAdapter.addCalendarYears(this._pickerMoment, -1 * this.options.yearsPerRow);
-                this.pickerMomentChange.emit(moment);
+            // minus a row of years
+            case 'ArrowUp':
+                next = adapter.addCalendarYears(moment, -this.grid.yearsPerRow);
                 break;
 
-            // add 3 years
-            case DOWN_ARROW:
-                moment = this.dateTimeAdapter.addCalendarYears(this._pickerMoment, this.options.yearsPerRow);
-                this.pickerMomentChange.emit(moment);
+            // add a row of years
+            case 'ArrowDown':
+                next = adapter.addCalendarYears(moment, this.grid.yearsPerRow);
                 break;
 
             // go to the first year of the year page
-            case HOME:
-                moment = this.dateTimeAdapter.addCalendarYears(this._pickerMoment,
-                    -this.dateTimeAdapter.getYear(this._pickerMoment) % (this.options.yearsPerRow * this.options.yearRows));
-                this.pickerMomentChange.emit(moment);
+            case 'Home':
+                next = adapter.addCalendarYears(moment, -this.mod(year, this.pageSize));
                 break;
 
             // go to the last year of the year page
-            case END:
-                moment = this.dateTimeAdapter.addCalendarYears(this._pickerMoment,
-                    (this.options.yearsPerRow * this.options.yearRows) - this.dateTimeAdapter.getYear(this._pickerMoment) % (this.options.yearsPerRow * this.options.yearRows) - 1);
-                this.pickerMomentChange.emit(moment);
+            case 'End':
+                next = adapter.addCalendarYears(moment, this.pageSize - this.mod(year, this.pageSize) - 1);
                 break;
 
             // minus 1 year page (or 10 year pages)
-            case PAGE_UP:
-                moment = this.dateTimeAdapter.addCalendarYears(this.pickerMoment, event.altKey ? -10 * (this.options.yearsPerRow * this.options.yearRows) : -1 * (this.options.yearsPerRow * this.options.yearRows));
-                this.pickerMomentChange.emit(moment);
+            case 'PageUp':
+                next = adapter.addCalendarYears(moment, (event.altKey ? -10 : -1) * this.pageSize);
                 break;
 
             // add 1 year page (or 10 year pages)
-            case PAGE_DOWN:
-                moment = this.dateTimeAdapter.addCalendarYears(this.pickerMoment, event.altKey ? 10 * (this.options.yearsPerRow * this.options.yearRows) : (this.options.yearsPerRow * this.options.yearRows));
-                this.pickerMomentChange.emit(moment);
+            case 'PageDown':
+                next = adapter.addCalendarYears(moment, (event.altKey ? 10 : 1) * this.pageSize);
                 break;
 
-            case ENTER:
-                this.selectYear(this.dateTimeAdapter.getYear(this._pickerMoment));
-                this.keyboardEnter.emit(undefined);
+            case 'Enter':
+                this.selectYear(year);
+                this.keyboardEnter.emit();
                 break;
 
             default:
                 return;
         }
 
+        if (next) {
+            this.pickerMomentChange.emit(next);
+        }
         this.focusActiveCell();
         event.preventDefault();
     }
 
-    /**
-     * Creates an CalendarCell for the given year.
-     */
-    private createYearCell( year: number ): CalendarCell {
-        const startDateOfYear = this.dateTimeAdapter.createDate(year, this.dateTimeAdapter.firstMonthOfTheYear, 1);
+    private createYearCell(year: number): CalendarCell {
+        const startDateOfYear = this.dateTimeAdapter.createDate(year, 0, 1);
         const ariaLabel = this.dateTimeAdapter.getYearName(startDateOfYear);
         const cellClass = 'owl-dt-year-' + year;
         return new CalendarCell(year, year.toString(), ariaLabel, this.isYearEnabled(year), false, cellClass);
     }
 
-    private setSelectedYears(): void {
+    private isYearEnabled(year: number): boolean {
+        const minDate = this.minDate();
+        const maxDate = this.maxDate();
+        const dateFilter = this.dateFilter();
 
-        this._selectedYears = [];
-
-        if (this.isInSingleMode && this.selected) {
-            this._selectedYears[0] = this.dateTimeAdapter.getYear(this.selected);
-        }
-
-        if (this.isInRangeMode && this.selecteds) {
-            this._selectedYears = this.selecteds.map(( selected ) => {
-                if (this.dateTimeAdapter.isValid(selected)) {
-                    return this.dateTimeAdapter.getYear(selected);
-                } else {
-                    return null;
-                }
-            });
-        }
-    }
-
-    /** Whether the given year is enabled. */
-    private isYearEnabled( year: number ) {
         // disable if the year is greater than maxDate lower than minDate
         if (year === undefined || year === null ||
-            (this.maxDate && year > this.dateTimeAdapter.getYear(this.maxDate)) ||
-            (this.minDate && year < this.dateTimeAdapter.getYear(this.minDate))) {
+            (maxDate && year > this.dateTimeAdapter.getYear(maxDate)) ||
+            (minDate && year < this.dateTimeAdapter.getYear(minDate))) {
             return false;
         }
 
         // enable if it reaches here and there's no filter defined
-        if (!this.dateFilter) {
+        if (!dateFilter) {
             return true;
         }
 
-        const firstOfYear = this.dateTimeAdapter.createDate(year, this.dateTimeAdapter.firstMonthOfTheYear, 1);
-
         // If any date in the year is enabled count the year as enabled.
-        for (let date = firstOfYear; this.dateTimeAdapter.getYear(date) === year;
+        for (let date = this.dateTimeAdapter.createDate(year, 0, 1); this.dateTimeAdapter.getYear(date) === year;
              date = this.dateTimeAdapter.addCalendarDays(date, 1)) {
-            if (this.dateFilter(date)) {
+            if (dateFilter(date)) {
                 return true;
             }
         }
@@ -435,16 +273,14 @@ export class OwlMultiYearViewComponent<T> implements OnInit, AfterContentInit {
         return false;
     }
 
-    private isSameYearList( date1: T, date2: T ): boolean {
-        return Math.floor(this.dateTimeAdapter.getYear(date1) / (this.options.yearsPerRow * this.options.yearRows)) ===
-            Math.floor(this.dateTimeAdapter.getYear(date2) / (this.options.yearsPerRow * this.options.yearRows));
+    private isSameYearList(date1: T, date2: T): boolean {
+        return Math.floor(this.dateTimeAdapter.getYear(date1) / this.pageSize) ===
+            Math.floor(this.dateTimeAdapter.getYear(date2) / this.pageSize);
     }
 
-    /**
-     * Get a valid date object
-     */
-    private getValidDate( obj: any ): T | null {
-        return (this.dateTimeAdapter.isDateInstance(obj) && this.dateTimeAdapter.isValid(obj)) ? obj : null;
+    /** The remainder that is never negative */
+    private mod(value: number, divisor: number): number {
+        return ((value % divisor) + divisor) % divisor;
     }
 
     private focusActiveCell() {

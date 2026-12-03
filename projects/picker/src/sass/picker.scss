@@ -1,21 +1,9 @@
-.owl-dialog-container {
-  position: relative;
-  pointer-events: auto;
-  box-sizing: border-box;
-  display: block;
-  padding: 1.5em;
-  width: 100%;
-  height: 100%;
-  outline: none;
+// The pane of the dialog mode: a CDK dialog, its container has no look of its own
+.owl-dt-dialog {
+  max-width: 85vw;
 
-  .owl-dt-container {
-      border-radius: 2px;
-      overflow: auto;
-    background: #fff;
-    color: rgba(0, 0, 0, .87);
-    box-shadow: 0 11px 15px -7px rgba(0, 0, 0, 0.2),
-    0px 24px 38px 3px rgba(0, 0, 0, 0.14),
-    0px 9px 46px 8px rgba(0, 0, 0, 0.12);
+  .cdk-dialog-container {
+    outline: none;
   }
 }
 
@@ -31,7 +19,6 @@ $theme-color: #3f51b5;
   font-size: 1rem;
   background: #ffffff;
   pointer-events: auto;
-  z-index: 1000;
 }
 
 .owl-dt-container-row {
@@ -43,67 +30,51 @@ $theme-color: #3f51b5;
 }
 
 .owl-dt-calendar {
-  display: -webkit-box;
   display: flex;
-  -webkit-box-orient: vertical;
-  -webkit-box-direction: normal;
-          flex-direction: column;
+  flex-direction: column;
   width: 100%;
 }
 
 .owl-dt-calendar-control {
-  display: -webkit-box;
   display: flex;
-  -webkit-box-align: center;
-          align-items: center;
+  align-items: center;
   font-size: 1em;
   width: 100%;
   padding: .5em;
   color: #000000;
 
   .owl-dt-calendar-control-content {
-    -webkit-box-flex: 1;
-            flex: 1 1 auto;
-    display: -webkit-box;
+    flex: 1 1 auto;
     display: flex;
-    -webkit-box-pack: center;
-            justify-content: center;
-    -webkit-box-align: center;
-            align-items: center;
+    justify-content: center;
+    align-items: center;
 
     .owl-dt-calendar-control-button {
       padding: 0 .8em;
 
       &:hover {
-        background-color: rgba(0, 0, 0, .12);;
+        background-color: rgba(0, 0, 0, .12);
       }
     }
   }
 }
 
 .owl-dt-calendar-main {
-  display: -webkit-box;
   display: flex;
-  -webkit-box-orient: vertical;
-  -webkit-box-direction: normal;
-          flex-direction: column;
-  -webkit-box-flex: 1;
-          flex: 1 1 auto;
+  flex-direction: column;
+  flex: 1 1 auto;
   padding: 0 .5em .5em;
   outline: 0;
 }
 
 .owl-dt-calendar-view {
   display: flex;
-  -webkit-box-flex: 1;
-          flex: 1 1 auto;
+  flex: 1 1 auto;
 }
 
 .owl-dt-calendar-multi-year-view {
-  display: -webkit-box;
   display: flex;
-  -webkit-box-align: center;
-          align-items: center;
+  align-items: center;
 
   .owl-dt-calendar-table {
     width: calc(100% - 3em);
@@ -160,8 +131,6 @@ $theme-color: #3f51b5;
     text-align: center;
     outline: 0;
     color: rgba(0, 0, 0, .85);
-    -webkit-appearance: none;
-    -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -169,12 +138,9 @@ $theme-color: #3f51b5;
     position: absolute;
     top: 5%;
     left: 5%;
-    display: -webkit-box;
     display: flex;
-    -webkit-box-align: center;
-            align-items: center;
-    -webkit-box-pack: center;
-            justify-content: center;
+    align-items: center;
+    justify-content: center;
     box-sizing: border-box;
     width: 90%;
     height: 90%;
@@ -245,10 +211,8 @@ $theme-color: #3f51b5;
 }
 
 .owl-dt-timer {
-  display: -webkit-box;
   display: flex;
-  -webkit-box-pack: center;
-          justify-content: center;
+  justify-content: center;
   width: 100%;
   height: 7em;
   padding: .5em;
@@ -259,24 +223,17 @@ $theme-color: #3f51b5;
   position: relative;
   display: -webkit-inline-box;
   display: inline-flex;
-  -webkit-box-orient: vertical;
-  -webkit-box-direction: normal;
-          flex-direction: column;
-  -webkit-box-align: center;
-          align-items: center;
+  flex-direction: column;
+  align-items: center;
   width: 25%;
   height: 100%;
 }
 
 .owl-dt-timer-content {
-  -webkit-box-flex: 1;
-          flex: 1 1 auto;
-  display: -webkit-box;
+  flex: 1 1 auto;
   display: flex;
-  -webkit-box-pack: center;
-          justify-content: center;
-  -webkit-box-align: center;
-          align-items: center;
+  justify-content: center;
+  align-items: center;
   width: 100%;
   margin: .2em 0;
 
@@ -309,8 +266,7 @@ $theme-color: #3f51b5;
     position: absolute;
     left: 50%;
     border-radius: 50%;
-    -webkit-transform: translateX(-50%);
-            transform: translateX(-50%);
+    transform: translateX(-50%);
     background-color: currentColor;
   }
 
@@ -324,10 +280,7 @@ $theme-color: #3f51b5;
 }
 
 .owl-dt-control-button {
-  -webkit-user-select: none;
-     -moz-user-select: none;
-      -ms-user-select: none;
-          user-select: none;
+  user-select: none;
   cursor: pointer;
   outline: none;
   border: none;
@@ -346,10 +299,8 @@ $theme-color: #3f51b5;
     position: relative;
     display: -webkit-inline-box;
     display: inline-flex;
-    -webkit-box-pack: center;
-            justify-content: center;
-    -webkit-box-align: center;
-            align-items: center;
+    justify-content: center;
+    align-items: center;
     outline: none;
   }
 }
@@ -359,7 +310,6 @@ $theme-color: #3f51b5;
     height: 1.5em;
     padding: 0 .5em;
     border-radius: 3px;
-    -webkit-transition: background-color 100ms linear;
     transition: background-color 100ms linear;
   }
 
@@ -368,19 +318,13 @@ $theme-color: #3f51b5;
   }
 
   .owl-dt-control-button-arrow {
-    display: -webkit-box;
     display: flex;
-    -webkit-box-pack: center;
-            justify-content: center;
-    -webkit-box-align: center;
-            align-items: center;
+    justify-content: center;
+    align-items: center;
     width: 1em;
     height: 1em;
     margin: .1em;
-    -webkit-transition: -webkit-transform 200ms ease;
-    transition: -webkit-transform 200ms ease;
     transition: transform 200ms ease;
-    transition: transform 200ms ease, -webkit-transform 200ms ease;
   }
 }
 
@@ -423,50 +367,36 @@ $theme-color: #3f51b5;
 }
 
 .owl-dt-dialog-container {
+  // The width of the calendar and the timer in the dialog, it is kept between 250px and 750px
+  --owl-dt-dialog-width: 58vh;
   max-height: 95vh;
-  margin: -1.5em;
+  border-radius: 2px;
+  overflow: auto;
+  color: rgba(0, 0, 0, .87);
+  box-shadow: 0 11px 15px -7px rgba(0, 0, 0, 0.2),
+  0px 24px 38px 3px rgba(0, 0, 0, 0.14),
+  0px 9px 46px 8px rgba(0, 0, 0, 0.12);
 
-  .owl-dt-calendar {
-    min-width: 250px;
-    min-height: 330px;
-    max-width: 750px;
-    max-height: 750px;
-  }
-
+  .owl-dt-calendar,
   .owl-dt-timer {
-    min-width: 250px;
-    max-width: 750px;
+    width: clamp(250px, var(--owl-dt-dialog-width), 750px);
   }
-}
 
-@media all and (orientation: landscape) {
-  .owl-dt-dialog-container {
-    .owl-dt-calendar {
-      width: 58vh;
-      height: 62vh;
-    }
-
-    .owl-dt-timer {
-      width: 58vh;
-    }
+  // The height follows the width, so that the days are round as in the popup:
+  // the six rows of the month view are as high as the seven columns are wide.
+  // 1em is the padding at the sides of the view, 5.1em the controls and the weekdays above the rows.
+  .owl-dt-calendar {
+    height: calc((clamp(250px, var(--owl-dt-dialog-width), 750px) - 1em) * 6 / 7 + 5.1em);
   }
 }
 
 @media all and (orientation: portrait) {
   .owl-dt-dialog-container {
-    .owl-dt-calendar {
-      width: 80vw;
-      height: 80vw;
-    }
-
-    .owl-dt-timer {
-      width: 80vw;
-    }
+    --owl-dt-dialog-width: 80vw;
   }
 }
 
 .owl-dt-container-buttons {
-  display: -webkit-box;
   display: flex;
   width: 100%;
   height: 2em;
@@ -482,7 +412,6 @@ $theme-color: #3f51b5;
   .owl-dt-control-button-content {
     height: 100%;
     width: 100%;
-    -webkit-transition: background-color 100ms linear;
     transition: background-color 100ms linear;
   }
 
@@ -502,10 +431,8 @@ $theme-color: #3f51b5;
     outline: none;
 
     .owl-dt-container-range-content {
-      display: -webkit-box;
       display: flex;
-      -webkit-box-pack: justify;
-              justify-content: space-between;
+      justify-content: space-between;
       padding: .5em 0;
       font-size: .8em;
     }
@@ -529,18 +456,14 @@ $theme-color: #3f51b5;
 }
 
 .owl-dt-timer-hour12 {
-  display: -webkit-box;
   display: flex;
-  -webkit-box-pack: center;
-          justify-content: center;
-  -webkit-box-align: center;
-          align-items: center;
+  justify-content: center;
+  align-items: center;
   color: $theme-color;
 
   .owl-dt-timer-hour12-box {
     border: 1px solid currentColor;
     border-radius: 2px;
-    -webkit-transition: background 200ms ease;
     transition: background 200ms ease;
 
     .owl-dt-control-button-content {

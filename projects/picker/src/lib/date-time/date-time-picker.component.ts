@@ -1,788 +1,527 @@
-/**
- * date-time-picker.component
- */
-
 import {
-    ChangeDetectionStrategy,
-    ChangeDetectorRef,
-    Component,
-    ComponentRef,
-    InjectionToken,
-    Input,
-    OnDestroy,
-    OnInit,
-    ViewContainerRef,
     afterNextRender,
+    booleanAttribute,
+    Component,
+    computed,
+    DOCUMENT,
+    effect,
+    forwardRef,
     inject,
+    Injector,
     input,
+    OnDestroy,
     output,
+    runInInjectionContext,
+    signal,
     untracked,
-    EventEmitter,
-    Injector
+    ViewContainerRef
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { coerceArray } from '@angular/cdk/coercion';
+import { DEFAULT_DIALOG_CONFIG, Dialog, DialogConfig, DialogRef } from '@angular/cdk/dialog';
+import { Overlay, OverlayConfig, OverlayRef, PositionStrategy, ScrollStrategy } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
-import {
-    BlockScrollStrategy,
-    Overlay,
-    OverlayConfig,
-    OverlayRef,
-    PositionStrategy,
-    ScrollStrategy
-} from '@angular/cdk/overlay';
-import { ESCAPE, UP_ARROW } from '@angular/cdk/keycodes';
-import { coerceArray, coerceBooleanProperty } from '@angular/cdk/coercion';
-import { merge, Subscription } from 'rxjs';
+import { merge, Subject, Subscription } from 'rxjs';
 import { filter, take } from 'rxjs/operators';
-import { OwlDialogRef } from '../dialog/dialog-ref.class';
-import { OwlDialogService } from '../dialog/dialog.service';
-import { DateTimeAdapter } from './adapter/date-time-adapter.class';
-import { OWL_DATE_TIME_FORMATS, OwlDateTimeFormats } from './adapter/date-time-format.class';
 import { OwlDateTimeContainerComponent } from './date-time-picker-container.component';
 import { OwlDateTimeInputDirective } from './date-time-picker-input.directive';
 import { OwlDateTime, PickerMode, PickerType, SelectMode } from './date-time.class';
 
-/** Injection token that determines the scroll handling while the dtPicker is open. */
-export const OWL_DTPICKER_SCROLL_STRATEGY = new InjectionToken<
-    () => ScrollStrategy
->('owl-dtpicker-scroll-strategy');
-
-/** @docs-private */
-export function OWL_DTPICKER_SCROLL_STRATEGY_PROVIDER_FACTORY(
-    overlay: Overlay
-): () => BlockScrollStrategy {
-    const fn = () => overlay.scrollStrategies.block();
-    return fn;
-}
-
-/** @docs-private */
-export const OWL_DTPICKER_SCROLL_STRATEGY_PROVIDER = {
-    provide: OWL_DTPICKER_SCROLL_STRATEGY,
-    deps: [Overlay],
-    useFactory: OWL_DTPICKER_SCROLL_STRATEGY_PROVIDER_FACTORY
-};
-
+/**
+ * The picker of an input: it opens as a popup at the input, or as a dialog.
+ * It has no view of its own, its content is OwlDateTimeContainerComponent in an overlay.
+ */
 @Component({
     selector: 'owl-date-time',
     exportAs: 'owlDateTime',
-    templateUrl: './date-time-picker.component.html',
-    styleUrls: ['./date-time-picker.component.scss'],
-    changeDetection: ChangeDetectionStrategy.OnPush,
-    preserveWhitespaces: false
+    template: '',
+    providers: [{ provide: OwlDateTime, useExisting: forwardRef(() => OwlDateTimeComponent) }]
 })
-export class OwlDateTimeComponent<T> extends OwlDateTime<T>
-    implements OnInit, OnDestroy {
-    overlay = inject(Overlay);
-    private viewContainerRef = inject(ViewContainerRef);
-    private dialogService = inject(OwlDialogService);
-    private injector = inject(Injector);
-    protected changeDetector = inject(ChangeDetectorRef);
-    private document = inject(DOCUMENT, { optional: true })!;
+export class OwlDateTimeComponent<T> extends OwlDateTime<T> implements OnDestroy {
+    private readonly overlay = inject(Overlay);
+    private readonly viewContainerRef = inject(ViewContainerRef);
+    private readonly dialog = inject(Dialog);
+    /** The dialog config of the project, the dialog mode follows it */
+    private readonly dialogDefaults = inject(DEFAULT_DIALOG_CONFIG, { optional: true });
+    private readonly injector = inject(Injector);
+    private readonly document = inject(DOCUMENT);
 
-    /** Custom class for the picker backdrop. */
-    public readonly backdropClass = input<string | string[]>([]);
+    /** Custom class for the picker backdrop. Global option. */
+    readonly backdropClass = input<string | string[]>(this.options.backdropClass);
 
-    /** Custom class for the picker overlay pane. */
-    public readonly panelClass = input<string | string[]>([]);
+    /** Custom class for the picker overlay pane. Global option. */
+    readonly panelClass = input<string | string[]>(this.options.panelClass);
 
-    /** The date to open the calendar to initially. */
-    private _startAt: T | null;
-    @Input()
-    get startAt(): T | null {
-        // If an explicit startAt is set we start there, otherwise we start at whatever the currently
-        // selected value is.
-        if (this._startAt) {
-            return this._startAt;
-        }
+    /** The date to open the calendar to initially, see startDate for the one in use. */
+    readonly startAt = input<T | null, unknown>(null, { transform: this.toDate });
 
-        if (this._dtInput) {
-            if (this._dtInput.selectMode === 'single') {
-                return this._dtInput.value || null;
-            } else if (
-                this._dtInput.selectMode === 'range' ||
-                this._dtInput.selectMode === 'rangeFrom'
-            ) {
-                return this._dtInput.values[0] || null;
-            } else if (this._dtInput.selectMode === 'rangeTo') {
-                return this._dtInput.values[1] || null;
-            }
-        } else {
-            return null;
-        }
-    }
+    /** The end date to set for range calendar, see endDate for the one in use. */
+    readonly endAt = input<T | null, unknown>(null, { transform: this.toDate });
 
-    set startAt(date: T | null) {
-        this._startAt = this.getValidDate(
-            this.dateTimeAdapter.deserialize(date)
-        );
-    }
+    /** What the picker shows: 'both' the calendar and the timer, the 'calendar' only or the 'timer' only */
+    readonly pickerType = input<PickerType>('both');
 
-    /** The end date to set for range calendar. */
-    private _endAt: T | null;
-    @Input()
-    get endAt(): T | null {
-        if (this._endAt) {
-            return this._endAt;
-        }
+    /** Whether the picker opens as a popup or as a dialog. Global option. */
+    readonly pickerMode = input<PickerMode, PickerMode>(this.options.pickerMode, {
+        transform: mode => (mode === 'popup' ? 'popup' : 'dialog')
+    });
 
-        if (this._dtInput) {
-            if (this._dtInput.selectMode === 'single') {
-                return this._dtInput.value || null;
-            } else if (
-                this._dtInput.selectMode === 'range' ||
-                this._dtInput.selectMode === 'rangeFrom'
-            ) {
-                return this._dtInput.values[1] || null;
-            }
-        } else {
-            return null;
-        }
-    }
+    /** Whether the date time picker should be disabled, see isDisabled for the state in use. */
+    readonly disabled = input<boolean | undefined, unknown>(undefined, {
+        transform: value => (value === undefined ? undefined : booleanAttribute(value))
+    });
 
-    set endAt(date: T | null) {
-        this._endAt = this.getValidDate(
-            this.dateTimeAdapter.deserialize(date)
-        );
-    }
+    /** Opens and closes the picker, see isOpen for its state. */
+    readonly opened = input(false, { transform: booleanAttribute });
 
     /**
-     * Set the type of the dateTime picker
-     *      'both' -- show both calendar and timer
-     *      'calendar' -- show only calendar
-     *      'timer' -- show only timer
+     * The scroll strategy when the picker is open, see https://material.angular.dev/cdk/overlay/overview#scroll-strategies.
+     * The popup defaults to the scrollStrategy global option (block),
+     * the dialog to the dialog config of the project.
      */
-    private _pickerType: PickerType = 'both';
-    @Input()
-    get pickerType(): PickerType {
-        return this._pickerType;
+    readonly scrollStrategy = input<ScrollStrategy | undefined>(undefined);
+
+    /** Emits when the picker starts to open: its enter animation starts */
+    readonly beforePickerOpen = output<void>();
+
+    /** Emits when the picker is open: its enter animation is done */
+    readonly afterPickerOpen = output<void>();
+
+    /** Emits when the picker starts to close: its leave animation starts */
+    readonly beforePickerClose = output<void>();
+
+    /** Emits when the picker is closed, with the selected value: its leave animation is done */
+    readonly afterPickerClosed = output<T | (T | null)[] | null>();
+
+    /** Emits at the start of open(), before the picker is created */
+    readonly pickerOpening = output<void>();
+
+    /** Emits at the start of close(), before the picker is destroyed */
+    readonly pickerClosing = output<void>();
+
+    /** Emits the year selected in the multi-year view. It is not a change of the selected date. */
+    readonly yearSelected = output<T>();
+
+    /** Emits the month selected in the year view. It is not a change of the selected date. */
+    readonly monthSelected = output<T>();
+
+    /** Emits the date clicked in the month view */
+    readonly dateSelected = output<T>();
+
+    /** Emits the selected value when it is confirmed, the input takes it */
+    readonly confirmSelectedChange = new Subject<T | (T | null)[]>();
+
+    private readonly _dtInput = signal<OwlDateTimeInputDirective<T> | null>(null);
+
+    /** The input that this picker is associated with */
+    get dtInput(): OwlDateTimeInputDirective<T> | null {
+        return this._dtInput();
     }
 
-    set pickerType(val: PickerType) {
-        if (val !== this._pickerType) {
-            this._pickerType = val;
-            if (this._dtInput) {
-                this._dtInput.formatNativeInputValue();
-            }
-        }
-    }
+    private readonly _opened = signal(false);
 
-    /**
-     * Whether the picker open as a dialog
-     */
-    _pickerMode: PickerMode = 'popup';
-    @Input()
-    get pickerMode() {
-        return this._pickerMode;
-    }
+    /** Whether the picker is open: from afterPickerOpen until afterPickerClosed */
+    readonly isOpen = this._opened.asReadonly();
 
-    set pickerMode(mode: PickerMode) {
-        if (mode === 'popup') {
-            this._pickerMode = mode;
-        } else {
-            this._pickerMode = 'dialog';
-        }
-    }
-
-    /** Whether the date time picker should be disabled. */
-    private _disabled: boolean;
-    @Input()
-    get disabled(): boolean {
-        return this._disabled === undefined && this._dtInput
-            ? this._dtInput.disabled
-            : !!this._disabled;
-    }
-
-    set disabled(value: boolean) {
-        value = coerceBooleanProperty(value);
-        if (value !== this._disabled) {
-            this._disabled = value;
-            this.disabledChange.next(value);
-        }
-    }
-
-    /** Whether the calendar is open. */
-    private _opened = false;
-    @Input()
-    get opened(): boolean {
-        return this._opened;
-    }
-
-    set opened(val: boolean) {
-        val ? this.open() : this.close();
-    }
+    private _opening = false;
 
     /** Whether the picker is being opened: from open() until afterPickerOpen. */
-    private _opening = false;
     get opening(): boolean {
         return this._opening;
     }
 
-    /** Whether the picker is being closed: from close() until afterPickerClosed. */
     private _closing = false;
+
+    /** Whether the picker is being closed: from close() until afterPickerClosed. */
     get closing(): boolean {
         return this._closing;
     }
 
-    /**
-     * The scroll strategy when the picker is open
-     * Learn more this from https://material.angular.io/cdk/overlay/overview#scroll-strategies
-     * */
-    public readonly scrollStrategy = input<ScrollStrategy>(undefined);
+    /** Whether the picker is disabled: the disabled input, or the state of the input element */
+    readonly isDisabled = computed(() => this.disabled() ?? this._dtInput()?.isDisabled() ?? false);
 
-    /**
-     * For the range mode: when false, an inverted range ('from' after 'to' or 'to' before 'from')
-     * is corrected on every change by setting both ends to the same value. When true, it is corrected only
-     * when 'Set' is clicked or the other end is activated, so the time can be edited step by step.
-     * Defaults to the lazyValidation global option (false).
-     * */
-    private _lazyValidation: boolean | undefined;
-    @Input()
-    get lazyValidation(): boolean {
-        return this._lazyValidation ?? this.options?.lazyValidation ?? false;
-    }
+    readonly selected = signal<T | null>(null);
 
-    set lazyValidation(value: boolean) {
-        this._lazyValidation = coerceBooleanProperty(value);
-    }
+    readonly selecteds = signal<(T | null)[]>([]);
 
-    /**
-     * Callback when the picker is closed
-     * */
-    readonly afterPickerClosed = output<any>();
-
-    /**
-     * Callback before the picker is open
-     * */
-    readonly beforePickerOpen = output<any>();
-
-    /**
-     * Callback when the picker is open
-     * */
-    readonly afterPickerOpen = output<any>();
-
-    /**
-     * Emits at the start of open(), before the picker is created
-     * */
-    readonly pickerOpening = output<void>();
-
-    /**
-     * Emits at the start of close(), before the picker is destroyed
-     * */
-    readonly pickerClosing = output<void>();
-
-    /**
-     * Emits selected year in multi-year view
-     * This doesn't imply a change on the selected date.
-     * */
-    readonly yearSelected = output<T>();
-
-    /**
-     * Emits selected month in year view
-     * This doesn't imply a change on the selected date.
-     * */
-    readonly monthSelected = output<T>();
-
-    /**
-     * Emits selected date
-     * */
-    readonly dateSelected = output<T>();
-
-    /**
-     * Emit when the selected value has been confirmed
-     * */
-    public confirmSelectedChange = new EventEmitter<T[] | T>();
-
-    /**
-     * Emits when the date time picker is disabled.
-     * */
-    public disabledChange = new EventEmitter<boolean>();
-
-    private pickerContainerPortal: ComponentPortal<
-        OwlDateTimeContainerComponent<T>
-    >;
-    private pickerContainer: OwlDateTimeContainerComponent<T>;
-    private popupRef: OverlayRef;
-    private dialogRef: OwlDialogRef<OwlDateTimeContainerComponent<T>>;
-    private dtInputSub = Subscription.EMPTY;
-    private hidePickerStreamSub = Subscription.EMPTY;
-    private confirmSelectedStreamSub = Subscription.EMPTY;
-    private pickerOpenedStreamSub = Subscription.EMPTY;
-    private pickerBeforeOpenedStreamSub = Subscription.EMPTY;
-    private dialogEventsSub = Subscription.EMPTY;
-
-    /** Pending async close (focus-restore path); cleared on destroy. */
-    private closeTimer: ReturnType<typeof setTimeout>;
-
-    /** The element that was focused before the date time picker was opened. */
-    private focusedElementBeforeOpen: HTMLElement | null = null;
-
-    private _dtInput: OwlDateTimeInputDirective<T>;
-    get dtInput() {
-        return this._dtInput;
-    }
-
-    private _selected: T | null;
-    get selected() {
-        return this._selected;
-    }
-
-    set selected(value: T | null) {
-        this._selected = value;
-        this.changeDetector.markForCheck();
-    }
-
-    private _selecteds: T[] = [];
-    get selecteds() {
-        return this._selecteds;
-    }
-
-    set selecteds(values: T[]) {
-        this._selecteds = values;
-        this.changeDetector.markForCheck();
-    }
+    readonly selectMode = computed<SelectMode>(() => this._dtInput()?.selectMode() ?? 'single');
 
     /** The minimum selectable date. */
-    get minDateTime(): T | null {
-        return this._dtInput && this._dtInput.min;
-    }
+    readonly minDateTime = computed(() => this._dtInput()?.minDate() ?? null);
 
     /** The maximum selectable date. */
-    get maxDateTime(): T | null {
-        return this._dtInput && this._dtInput.max;
-    }
+    readonly maxDateTime = computed(() => this._dtInput()?.maxDate() ?? null);
 
-    get dateTimeFilter(): (date: T | null) => boolean {
-        return this._dtInput && this._dtInput.dateTimeFilter;
-    }
+    readonly dateTimeFilter = computed(() => this._dtInput()?.owlDateTimeFilter() ?? null);
 
-    get selectMode(): SelectMode {
-        return this._dtInput.selectMode;
-    }
+    /**
+     * The date to open the calendar to initially: the startAt input,
+     * otherwise the value of the input (the 'from' one in the range modes).
+     */
+    readonly startDate = computed<T | null>(() => {
+        const startAt = this.startAt();
+        if (startAt) {
+            return startAt;
+        }
 
-    get isInSingleMode(): boolean {
-        return this._dtInput.isInSingleMode;
-    }
+        const dtInput = this._dtInput();
+        if (!dtInput) {
+            return null;
+        }
+        switch (dtInput.selectMode()) {
+            case 'single':
+                return dtInput.currentValue() || null;
+            case 'range':
+            case 'rangeFrom':
+                return dtInput.currentValues()[0] || null;
+            case 'rangeTo':
+                return dtInput.currentValues()[1] || null;
+        }
+    });
 
-    get isInRangeMode(): boolean {
-        return this._dtInput.isInRangeMode;
-    }
+    /** The end date for range calendar: the endAt input, otherwise the 'to' value of the input */
+    readonly endDate = computed<T | null>(() => {
+        const endAt = this.endAt();
+        if (endAt) {
+            return endAt;
+        }
 
-    private readonly defaultScrollStrategy: () => ScrollStrategy;
+        const dtInput = this._dtInput();
+        if (!dtInput) {
+            return null;
+        }
+        switch (dtInput.selectMode()) {
+            case 'single':
+                return dtInput.currentValue() || null;
+            case 'range':
+            case 'rangeFrom':
+                return dtInput.currentValues()[1] || null;
+            default:
+                return null;
+        }
+    });
+
+    private pickerContainer: OwlDateTimeContainerComponent<T> | null = null;
+    private popupRef: OverlayRef | null = null;
+    private dialogRef: DialogRef<unknown, OwlDateTimeContainerComponent<T>> | null = null;
+
+    /** The subscription to the value of the input */
+    private dtInputSub = Subscription.EMPTY;
+
+    /** The subscriptions of the open picker: to its container, its popup or its dialog */
+    private openSubscriptions = new Subscription();
+
+    /** Whether the picker is destroyed: a leave animation that ends after it must not close it */
+    private destroyed = false;
+
+    /** Whether the dialog may close now: the leave animation is done */
+    private dialogClosable = false;
+
+    /** Whether the dialog is asking to close: its closePredicate is closing the picker */
+    private dialogClosing = false;
+
+    /** The element that was focused before the picker was opened */
+    private focusedElementBeforeOpen: HTMLElement | null = null;
 
     constructor() {
-        const dateTimeAdapter = inject<DateTimeAdapter<T>>(DateTimeAdapter, { optional: true })!;
-        const defaultScrollStrategy = inject(OWL_DTPICKER_SCROLL_STRATEGY);
-        const dateTimeFormats = inject<OwlDateTimeFormats>(OWL_DATE_TIME_FORMATS, { optional: true })!;
+        super();
 
-        super(dateTimeAdapter, dateTimeFormats);
-        this.dateTimeAdapter = dateTimeAdapter;
-        this.dateTimeFormats = dateTimeFormats;
-
-        this.defaultScrollStrategy = defaultScrollStrategy;
+        // The opened input opens and closes the picker
+        effect(() => {
+            const open = this.opened();
+            untracked(() => (open ? this.open() : this.close()));
+        });
     }
 
-    public ngOnInit() {}
-
-    public ngOnDestroy(): void {
-        // Tearing down is not the same as the user closing the picker: release
-        // the overlay/subscriptions but do NOT emit `afterPickerClosed`, and drop
-        // any pending async close so it can't emit into a destroyed component.
-        clearTimeout(this.closeTimer);
+    ngOnDestroy(): void {
+        // Destroying is not closing: the overlay and the subscriptions are released,
+        // afterPickerClosed is not emitted, and a pending close does not complete.
+        this.destroyed = true;
         this.disposeOverlayResources();
-        this._opened = false;
+        this._opened.set(false);
         this.dtInputSub.unsubscribe();
-        this.disabledChange.complete();
-
-        if (this.popupRef) {
-            this.popupRef.dispose();
-        }
+        this.confirmSelectedChange.complete();
     }
 
-    public registerInput(input: OwlDateTimeInputDirective<T>): void {
-        if (this._dtInput) {
-            throw Error(
-                'A Owl DateTimePicker can only be associated with a single input.'
-            );
+    registerInput(input: OwlDateTimeInputDirective<T>): void {
+        if (this._dtInput()) {
+            throw Error('A Owl DateTimePicker can only be associated with a single input.');
         }
 
-        this._dtInput = input;
-        this.dtInputSub = this._dtInput.valueChange.subscribe(
-            (value: T[] | T | null) => {
-                if (Array.isArray(value)) {
-                    this.selecteds = value;
-                } else {
-                    this.selected = value;
-                }
+        this._dtInput.set(input);
+        this.dtInputSub = input.valueChange.subscribe(value => {
+            if (Array.isArray(value)) {
+                this.selecteds.set(value);
+            } else {
+                this.selected.set(value);
             }
-        );
+        });
     }
 
-    public open(): void {
-        if (this._opened || this.disabled) {
+    open(): void {
+        if (this._opened() || this._opening || this._closing || this.isDisabled()) {
             return;
         }
 
-        if (!this._dtInput) {
-            throw Error(
-                'Attempted to open an DateTimePicker with no associated input.'
-            );
+        const dtInput = this._dtInput();
+        if (!dtInput) {
+            throw Error('Attempted to open an DateTimePicker with no associated input.');
         }
 
         this._opening = true;
         this.pickerOpening.emit();
+        this.focusedElementBeforeOpen = this.document.activeElement as HTMLElement | null;
 
-        if (this.document) {
-            this.focusedElementBeforeOpen = this.document.activeElement as HTMLElement;
-        }
-
-        // reset the picker selected value
+        // The selection starts from the value of the input
         if (this.isInSingleMode) {
-            this.selected = this._dtInput.value;
-        } else if (this.isInRangeMode) {
-            this.selecteds = this._dtInput.values;
+            this.selected.set(dtInput.currentValue());
+        } else {
+            this.selecteds.set(dtInput.currentValues());
         }
 
-        // when the picker is open , we make sure the picker's current selected time value
-        // is the same as the _startAt time value.
-        if (this.selected && this.pickerType !== 'calendar' && this._startAt) {
-            this.selected = this.dateTimeAdapter.createDate(
-                this.dateTimeAdapter.getYear(this.selected),
-                this.dateTimeAdapter.getMonth(this.selected),
-                this.dateTimeAdapter.getDate(this.selected),
-                this.dateTimeAdapter.getHours(this._startAt),
-                this.dateTimeAdapter.getMinutes(this._startAt),
-                this.dateTimeAdapter.getSeconds(this._startAt)
+        // With startAt, the selected date takes its time, so that the timer opens at that time
+        const selected = this.selected();
+        const startAt = this.startAt();
+        if (selected && startAt && this.pickerType() !== 'calendar') {
+            this.selected.set(
+                this.dateTimeAdapter.createDate(
+                    this.dateTimeAdapter.getYear(selected),
+                    this.dateTimeAdapter.getMonth(selected),
+                    this.dateTimeAdapter.getDate(selected),
+                    this.dateTimeAdapter.getHours(startAt),
+                    this.dateTimeAdapter.getMinutes(startAt),
+                    this.dateTimeAdapter.getSeconds(startAt)
+                )
             );
         }
 
-        this.pickerMode === 'dialog' ? this.openAsDialog() : this.openAsPopup();
+        const container = this.pickerMode() === 'dialog' ? this.openAsDialog() : this.openAsPopup(dtInput);
+        this.pickerContainer = container;
 
-        this.pickerContainer.picker = this;
-        this.pickerContainer.lazyValidation = this.lazyValidation;
-
-        // Listen to picker container's hidePickerStream
-        this.hidePickerStreamSub = this.pickerContainer.hidePickerStream.subscribe(
-            () => {
-                this.close();
-            }
+        // A picker that closes while it is opening emits no more open events
+        this.openSubscriptions.add(
+            container.beforePickerOpenedStream.pipe(take(1)).subscribe(() => {
+                if (!this._closing) {
+                    this.beforePickerOpen.emit();
+                }
+            })
         );
-
-        // Listen to picker container's confirmSelectedStream
-        this.confirmSelectedStreamSub = this.pickerContainer.confirmSelectedStream.subscribe(
-            (event: any) => {
-                this.confirmSelect(event);
-            }
+        this.openSubscriptions.add(
+            container.pickerOpenedStream.pipe(take(1)).subscribe(() => {
+                if (this._closing) {
+                    return;
+                }
+                this._opening = false;
+                this._opened.set(true);
+                this.afterPickerOpen.emit();
+            })
         );
+        this.openSubscriptions.add(container.hidePickerStream.subscribe(() => this.close()));
+        this.openSubscriptions.add(container.confirmSelectedStream.subscribe(() => this.confirmSelect()));
     }
 
-    /**
-     * Selects the given date
-     */
-    public select(date: T[] | T): void {
+    /** Selects the given date or dates. The popup with the calendar only confirms a complete selection at once. */
+    select(date: T | (T | null)[]): void {
         if (Array.isArray(date)) {
-            this.selecteds = [...date];
+            this.selecteds.set([...date]);
         } else {
-            this.selected = date;
+            this.selected.set(date);
         }
 
-        /**
-         * Cases in which automatically confirm the select when date or dates are selected:
-         * 1) picker mode is NOT 'dialog'
-         * 2) picker type is 'calendar' and selectMode is 'single'.
-         * 3) picker type is 'calendar' and selectMode is 'range' and
-         *    the 'selecteds' has 'from'(selecteds[0]) and 'to'(selecteds[1]) values.
-         * 4) selectMode is 'rangeFrom' and selecteds[0] has value.
-         * 5) selectMode is 'rangeTo' and selecteds[1] has value.
-         * */
-        if (
-            this.pickerMode !== 'dialog' &&
-            this.pickerType === 'calendar' &&
-            ((this.selectMode === 'single' && this.selected) ||
-                (this.selectMode === 'rangeFrom' && this.selecteds[0]) ||
-                (this.selectMode === 'rangeTo' && this.selecteds[1]) ||
-                (this.selectMode === 'range' &&
-                    this.selecteds[0] &&
-                    this.selecteds[1]))
-        ) {
+        if (this.pickerMode() === 'dialog' || this.pickerType() !== 'calendar') {
+            return;
+        }
+
+        const [from, to] = this.selecteds();
+        const complete = {
+            single: !!this.selected(),
+            range: !!from && !!to,
+            rangeFrom: !!from,
+            rangeTo: !!to
+        };
+        if (complete[this.selectMode()]) {
             this.confirmSelect();
         }
     }
 
-    /**
-     * Emits the selected year in multi-year view
-     * */
-    public selectYear(normalizedYear: T): void {
-        this.yearSelected.emit(normalizedYear);
-    }
-
-    /**
-     * Emits selected month in year view
-     * */
-    public selectMonth(normalizedMonth: T): void {
-        this.monthSelected.emit(normalizedMonth);
-    }
-
-    /**
-     * Emits the selected date
-     * */
-     public selectDate(normalizedDate: T): void {
-        this.dateSelected.emit(normalizedDate);
-    }
-
-    /**
-     * Hide the picker
-     */
-    public close(): void {
-        // Detaching the popup calls close() again, emit pickerClosing once
-        if (!this._opened || this._closing) {
+    /** Closes the picker: plays the leave animation, then removes the popup or the dialog. */
+    close(): void {
+        // Detaching the popup calls close() again, the closing events are emitted once.
+        // A picker that is still opening closes too: a dialog waits for it to close.
+        if ((!this._opened() && !this._opening) || this._closing) {
             return;
         }
 
         this._closing = true;
         this.pickerClosing.emit();
+        this.beforePickerClose.emit();
 
-        this.disposeOverlayResources();
-
-        const completeClose = () => {
-            if (this._opened) {
-                this._closing = false;
-                this._opened = false;
-                const selected = this.selected || this.selecteds;
-                this.afterPickerClosed.emit(selected);
-                this.focusedElementBeforeOpen = null;
-            }
-        };
-
-        if (
-            this.focusedElementBeforeOpen &&
-            typeof this.focusedElementBeforeOpen.focus === 'function'
-        ) {
-            // Because IE moves focus asynchronously, we can't count on it being restored before we've
-            // marked the datepicker as closed. If the event fires out of sequence and the element that
-            // we're refocusing opens the datepicker on focus, the user could be stuck with not being
-            // able to close the calendar at all. We work around it by making the logic, that marks
-            // the datepicker as closed, async as well.
-            this.focusedElementBeforeOpen.focus();
-            this.closeTimer = setTimeout(completeClose);
-        } else {
-            completeClose();
+        const leave = this.pickerContainer?.animateLeave();
+        if (!leave) {
+            this.finishClose();
+            return;
         }
+        leave.then(() => {
+            if (!this.destroyed) {
+                this.finishClose();
+            }
+        });
     }
 
-    /**
-     * Release the overlay/dialog and the container stream subscriptions. Shared
-     * by close() and ngOnDestroy(); does not emit any lifecycle event itself.
-     */
+    /** Gives the selected value to the input and closes the picker */
+    confirmSelect(): void {
+        if (this.isInSingleMode) {
+            this.confirmSelectedChange.next(this.selected() || this.startDate() || this.dateTimeAdapter.now());
+        } else {
+            this.confirmSelectedChange.next(this.selecteds());
+        }
+
+        this.close();
+    }
+
+    /** Removes the popup or the dialog, restores the focus and emits afterPickerClosed */
+    private finishClose(): void {
+        this.disposeOverlayResources();
+
+        // The open events are not emitted any more for a picker closed while opening
+        this._opening = false;
+
+        // The element that takes the focus back may open the picker on focus: the focus event comes
+        // at once, while the picker is still closing, so it does not open again.
+        if (typeof this.focusedElementBeforeOpen?.focus === 'function') {
+            this.focusedElementBeforeOpen.focus();
+        }
+        this.focusedElementBeforeOpen = null;
+
+        this._closing = false;
+        this._opened.set(false);
+        this.afterPickerClosed.emit(this.isInSingleMode ? this.selected() : this.selecteds());
+    }
+
+    /** Releases the popup or the dialog and the subscriptions to them. It emits no event of the picker. */
     private disposeOverlayResources(): void {
-        if (this.popupRef && this.popupRef.hasAttached()) {
-            this.popupRef.detach();
-        }
+        this.openSubscriptions.unsubscribe();
+        this.openSubscriptions = new Subscription();
+        this.pickerContainer = null;
 
-        if (
-            this.pickerContainerPortal &&
-            this.pickerContainerPortal.isAttached
-        ) {
-            this.pickerContainerPortal.detach();
-        }
-
-        if (this.hidePickerStreamSub) {
-            this.hidePickerStreamSub.unsubscribe();
-            this.hidePickerStreamSub = null;
-        }
-
-        if (this.confirmSelectedStreamSub) {
-            this.confirmSelectedStreamSub.unsubscribe();
-            this.confirmSelectedStreamSub = null;
-        }
-
-        if (this.pickerBeforeOpenedStreamSub) {
-            this.pickerBeforeOpenedStreamSub.unsubscribe();
-            this.pickerBeforeOpenedStreamSub = null;
-        }
-
-        if (this.pickerOpenedStreamSub) {
-            this.pickerOpenedStreamSub.unsubscribe();
-            this.pickerOpenedStreamSub = null;
-        }
-
-        this.dialogEventsSub.unsubscribe();
+        this.popupRef?.dispose();
+        this.popupRef = null;
 
         if (this.dialogRef) {
-            this.dialogRef.close();
+            // A dialog that asks to close closes itself
+            if (!this.dialogClosing) {
+                this.dialogClosable = true;
+                this.dialogRef.close();
+                this.dialogClosable = false;
+            }
             this.dialogRef = null;
         }
     }
 
     /**
-     * Confirm the selected value
+     * Opens the picker as a dialog: a CDK dialog with the owl-dt-dialog class on its pane.
+     * It takes the dialog config of the project (DEFAULT_DIALOG_CONFIG) for all that is not set here,
+     * so there must be no keys with undefined: they would hide the ones of that config.
      */
-    public confirmSelect(event?: any): void {
-        if (this.isInSingleMode) {
-            const selected =
-                this.selected || this.startAt || this.dateTimeAdapter.now();
-            this.confirmSelectedChange.emit(selected);
-        } else if (this.isInRangeMode) {
-            this.confirmSelectedChange.emit(this.selecteds);
-        }
+    private openAsDialog(): OwlDateTimeContainerComponent<T> {
+        const defaults = this.dialogDefaults;
+        const backdropClass = coerceArray(this.backdropClass());
+        const scrollStrategy = this.scrollStrategy();
 
-        this.close();
-        return;
-    }
-
-    /**
-     * Open the picker as a dialog
-     */
-    private openAsDialog(): void {
-        this.dialogRef = this.dialogService.open(
-            OwlDateTimeContainerComponent,
-            {
-                autoFocus: false,
-                backdropClass: [
-                    'cdk-overlay-dark-backdrop',
-                    ...coerceArray(this.backdropClass())
-                ],
-                paneClass: ['owl-dt-dialog', ...coerceArray(this.panelClass())],
-                viewContainerRef: this.viewContainerRef,
-                scrollStrategy:
-                    this.scrollStrategy() || this.defaultScrollStrategy()
+        const config: DialogConfig<unknown, DialogRef<unknown, OwlDateTimeContainerComponent<T>>> = {
+            // The container focuses its active cell or its timer itself
+            autoFocus: false,
+            panelClass: [...coerceArray(defaults?.panelClass ?? []), 'owl-dt-dialog', ...coerceArray(this.panelClass())],
+            // The container injects the picker through it
+            viewContainerRef: this.viewContainerRef,
+            // Escape, a backdrop click, navigation: the picker closes the dialog after its leave animation.
+            // Without the animation the picker is closed at once, and the dialog closes itself.
+            closePredicate: (result, dialogConfig, component) => {
+                if (this.dialogClosable) {
+                    return true;
+                }
+                if (defaults?.closePredicate && !defaults.closePredicate(result, dialogConfig, component)) {
+                    return false;
+                }
+                this.dialogClosing = true;
+                this.close();
+                this.dialogClosing = false;
+                return !this.dialogRef;
             }
+        };
+        if (backdropClass.length) {
+            config.backdropClass = [
+                ...coerceArray(defaults?.backdropClass || 'cdk-overlay-dark-backdrop'),
+                ...backdropClass
+            ];
+        }
+        if (scrollStrategy) {
+            config.scrollStrategy = scrollStrategy;
+        }
+
+        const dialogRef = this.dialog.open<unknown, unknown, OwlDateTimeContainerComponent<T>>(
+            OwlDateTimeContainerComponent,
+            config
         );
-        this.pickerContainer = untracked(this.dialogRef.componentInstance);
+        this.dialogRef = dialogRef;
 
-        this.dialogEventsSub = new Subscription();
-        this.dialogEventsSub.add(this.dialogRef.beforeOpen().subscribe(() => {
-            this.beforePickerOpen.emit(null);
-        }));
-        this.dialogEventsSub.add(this.dialogRef.afterOpen().subscribe(() => {
-            this._opening = false;
-            this._opened = true;
-            this.afterPickerOpen.emit(null);
-        }));
-        this.dialogEventsSub.add(this.dialogRef.afterClosed().subscribe(() => this.close()));
+        // Whatever else closes the dialog closes the picker
+        this.openSubscriptions.add(dialogRef.closed.subscribe(() => this.close()));
+
+        // open() has created the container
+        return dialogRef.componentInstance!;
     }
 
-    /**
-     * Open the picker as popup
-     */
-    private openAsPopup(): void {
-        if (!this.pickerContainerPortal) {
-            this.pickerContainerPortal = new ComponentPortal<
-                OwlDateTimeContainerComponent<T>
-            >(OwlDateTimeContainerComponent, this.viewContainerRef);
-        }
+    /** Opens the picker as a popup at the input. The popup takes the inputs of the picker as they are now. */
+    private openAsPopup(dtInput: OwlDateTimeInputDirective<T>): OwlDateTimeContainerComponent<T> {
+        const popupRef = this.overlay.create(
+            new OverlayConfig({
+                positionStrategy: this.createPopupPositionStrategy(dtInput),
+                hasBackdrop: true,
+                backdropClass: ['cdk-overlay-transparent-backdrop', ...coerceArray(this.backdropClass())],
+                scrollStrategy:
+                    this.scrollStrategy() ?? runInInjectionContext(this.injector, this.options.scrollStrategy),
+                panelClass: ['owl-dt-popup', ...coerceArray(this.panelClass())]
+            })
+        );
+        this.popupRef = popupRef;
 
-        if (!this.popupRef) {
-            this.createPopup();
-        }
+        this.openSubscriptions.add(
+            merge(
+                popupRef.backdropClick(),
+                popupRef.detachments(),
+                popupRef
+                    .keydownEvents()
+                    .pipe(filter(event => event.key === 'Escape' || (event.altKey && event.key === 'ArrowUp')))
+            ).subscribe(() => this.close())
+        );
 
-        if (!this.popupRef.hasAttached()) {
-            const componentRef: ComponentRef<
-                OwlDateTimeContainerComponent<T>
-            > = this.popupRef.attach(this.pickerContainerPortal);
-            this.pickerContainer = componentRef.instance;
+        // The container injects the picker through the view container
+        const container = popupRef.attach(
+            new ComponentPortal<OwlDateTimeContainerComponent<T>>(OwlDateTimeContainerComponent, this.viewContainerRef)
+        ).instance;
 
-            // Update the position once the calendar has rendered.
-            afterNextRender(() => {
-                this.popupRef.updatePosition();
-            }, { injector: this.injector });
+        // The position depends on the size of the calendar
+        afterNextRender(() => popupRef.updatePosition(), { injector: this.injector });
 
-            this.pickerBeforeOpenedStreamSub = this.pickerContainer.beforePickerOpenedStream
-                .pipe(take(1))
-                .subscribe(() => {
-                    this.beforePickerOpen.emit(null);
-                });
-
-            // emit open stream
-            this.pickerOpenedStreamSub = this.pickerContainer.pickerOpenedStream
-                .pipe(take(1))
-                .subscribe(() => {
-                    this._opening = false;
-                    this._opened = true;
-                    this.afterPickerOpen.emit(null);
-                });
-        }
+        return container;
     }
 
-    private createPopup(): void {
-        const overlayConfig = new OverlayConfig({
-            positionStrategy: this.createPopupPositionStrategy(),
-            hasBackdrop: true,
-            backdropClass: [
-                'cdk-overlay-transparent-backdrop',
-                ...coerceArray(this.backdropClass())
-            ],
-            scrollStrategy: this.scrollStrategy() || this.defaultScrollStrategy(),
-            panelClass: ['owl-dt-popup', ...coerceArray(this.panelClass())]
-        });
-
-        this.popupRef = this.overlay.create(overlayConfig);
-
-        merge(
-            this.popupRef.backdropClick(),
-            this.popupRef.detachments(),
-            this.popupRef
-                .keydownEvents()
-                .pipe(
-                    filter(
-                        event =>
-                            event.keyCode === ESCAPE ||
-                            (this._dtInput &&
-                                event.altKey &&
-                                event.keyCode === UP_ARROW)
-                    )
-                )
-        ).subscribe(() => this.close());
-    }
-
-    /**
-     * Create the popup PositionStrategy.
-     * */
-    private createPopupPositionStrategy(): PositionStrategy {
+    private createPopupPositionStrategy(dtInput: OwlDateTimeInputDirective<T>): PositionStrategy {
         return this.overlay
             .position()
-            .flexibleConnectedTo(this._dtInput.elementRef)
+            .flexibleConnectedTo(dtInput.elementRef)
             .withTransformOriginOn('.owl-dt-container')
             .withFlexibleDimensions(false)
             .withPush(false)
             .withPositions([
-                {
-                    originX: 'start',
-                    originY: 'bottom',
-                    overlayX: 'start',
-                    overlayY: 'top'
-                },
-                {
-                    originX: 'start',
-                    originY: 'top',
-                    overlayX: 'start',
-                    overlayY: 'bottom'
-                },
-                {
-                    originX: 'end',
-                    originY: 'bottom',
-                    overlayX: 'end',
-                    overlayY: 'top'
-                },
-                {
-                    originX: 'end',
-                    originY: 'top',
-                    overlayX: 'end',
-                    overlayY: 'bottom'
-                },
-                {
-                    originX: 'start',
-                    originY: 'top',
-                    overlayX: 'start',
-                    overlayY: 'top',
-                    offsetY: -176
-                },
-                {
-                    originX: 'start',
-                    originY: 'top',
-                    overlayX: 'start',
-                    overlayY: 'top',
-                    offsetY: -352
-                }
+                // Below the input and above it, at its start and at its end
+                { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top' },
+                { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom' },
+                { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top' },
+                { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom' },
+                // Over the input, when there is no room below or above
+                { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'top', offsetY: -176 },
+                { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'top', offsetY: -352 }
             ]);
     }
 }

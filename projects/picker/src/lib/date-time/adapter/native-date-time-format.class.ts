@@ -1,9 +1,12 @@
-/**
- * native-date-time-format.class
- */
 import { OwlDateTimeFormats } from './date-time-format.class';
 
-export const OWL_NATIVE_DATE_TIME_FORMATS: OwlDateTimeFormats = {
+/**
+ * The formats of the native adapter: Intl.DateTimeFormatOptions.
+ * It does not parse by a format, parseInput is null.
+ */
+export type OwlNativeDateTimeFormats = OwlDateTimeFormats<Intl.DateTimeFormatOptions, null>;
+
+export const OWL_NATIVE_DATE_TIME_FORMATS: OwlNativeDateTimeFormats = {
     parseInput: null,
     fullPickerInput: {year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric'},
     datePickerInput: {year: 'numeric', month: 'numeric', day: 'numeric'},

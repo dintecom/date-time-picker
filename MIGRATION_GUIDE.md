@@ -1,381 +1,178 @@
-# Migration Guide: NgModule to Provider Functions
+# Migration Guide
 
-This guide will help you migrate from the deprecated NgModule approach to the new provider functions pattern.
+This release removes the NgModules and the deprecated provider functions, moves the inputs to signal inputs
+and sets the options of the pickers with one function, `provideOwlDateTime`, on any level.
 
-## Overview
+## Providers
 
-Starting with version 20.0.0, the library supports modern Angular standalone components and provider functions. The NgModule-based approach is deprecated and will be removed in version 21.0.0.
-
-## Benefits of Provider Functions
-
-- ✅ **Tree-shakable**: Better bundle size optimization
-- ✅ **Standalone-ready**: Works seamlessly with standalone components
-- ✅ **Type-safe**: Better TypeScript support for configuration
-- ✅ **Flexible**: Easier to customize and extend
-- ✅ **Modern**: Follows Angular's latest best practices
-
-## Quick Migration
-
-### Before (NgModule approach):
-
-```typescript
-import { NgModule } from '@angular/core';
-import { OwlDateTimeModule, OwlNativeDateTimeModule } from '@dintecom/ngx-datetime-picker';
-
-@NgModule({
-  imports: [
-    OwlDateTimeModule,
-    OwlNativeDateTimeModule
-  ]
-})
-export class AppModule { }
-```
-
-### After (Provider approach):
-
-**For standalone applications:**
-
-```typescript
-import { bootstrapApplication } from '@angular/platform-browser';
-import { provideOwlDateTime, provideOwlNativeDateTime } from '@dintecom/ngx-datetime-picker';
-import { AppComponent } from './app/app.component';
-
-bootstrapApplication(AppComponent, {
-  providers: [
-    provideOwlDateTime(),
-    provideOwlNativeDateTime()
-  ]
-});
-```
-
-**For existing NgModule applications:**
-
-```typescript
-import { NgModule } from '@angular/core';
-import { provideOwlDateTime, provideOwlNativeDateTime } from '@dintecom/ngx-datetime-picker';
-
-@NgModule({
-  providers: [
-    provideOwlDateTime(),
-    provideOwlNativeDateTime()
-  ]
-})
-export class AppModule { }
-```
-
-## Available Provider Functions
-
-### Core Functions
-
-#### `provideOwlDateTime()`
-
-Provides the core OwlDateTime functionality including:
-- Date time picker internationalization service
-- Scroll strategy for picker overlay
-- Dialog service and scroll strategy
-- Default options configuration
-
-**Must be used with one of the date adapter providers below.**
-
-```typescript
-providers: [
-  provideOwlDateTime(),
-  provideOwlNativeDateTime() // Choose an adapter
-]
-```
-
----
-
-### Date Adapter Providers
-
-#### `provideOwlNativeDateTime()`
-
-Provides the native JavaScript `Date` adapter with default formats.
-
-```typescript
-providers: [
-  provideOwlDateTime(),
-  provideOwlNativeDateTime()
-]
-```
-
-#### `provideOwlNativeDateTimeWithFormats(formats)`
-
-Provides the native JavaScript `Date` adapter with custom formats.
-
-```typescript
-import { OwlDateTimeFormats, provideOwlDateTime, provideOwlNativeDateTimeWithFormats } from '@dintecom/ngx-datetime-picker';
-
-const customFormats: OwlDateTimeFormats = {
-  parseInput: 'DD/MM/YYYY HH:mm',
-  fullPickerInput: 'DD/MM/YYYY HH:mm:ss',
-  datePickerInput: 'DD/MM/YYYY',
-  timePickerInput: 'HH:mm:ss',
-  monthYearLabel: 'MMM YYYY',
-  dateA11yLabel: 'LL',
-  monthYearA11yLabel: 'MMMM YYYY',
-};
-
-providers: [
-  provideOwlDateTime(),
-  provideOwlNativeDateTimeWithFormats(customFormats)
-]
-```
-
-#### `provideOwlUnixTimestampDateTime()`
-
-Provides the Unix timestamp adapter with default formats.
-
-```typescript
-providers: [
-  provideOwlDateTime(),
-  provideOwlUnixTimestampDateTime()
-]
-```
-
-#### `provideOwlUnixTimestampDateTimeWithFormats(formats)`
-
-Provides the Unix timestamp adapter with custom formats.
-
-```typescript
-import { OwlDateTimeFormats, provideOwlDateTime, provideOwlUnixTimestampDateTimeWithFormats } from '@dintecom/ngx-datetime-picker';
-
-const customFormats: OwlDateTimeFormats = {
-  parseInput: 'X',
-  fullPickerInput: 'X',
-  datePickerInput: 'X',
-  timePickerInput: 'X',
-  monthYearLabel: 'MMM YYYY',
-  dateA11yLabel: 'LL',
-  monthYearA11yLabel: 'MMMM YYYY',
-};
-
-providers: [
-  provideOwlDateTime(),
-  provideOwlUnixTimestampDateTimeWithFormats(customFormats)
-]
-```
-
----
-
-### Optional Configuration
-
-#### `provideOwlDateTimeOptions(options)`
-
-Provides custom options for the date-time picker, such as multi-year view configuration.
-
-```typescript
-import { provideOwlDateTime, provideOwlNativeDateTime, provideOwlDateTimeOptions } from '@dintecom/ngx-datetime-picker';
-
-providers: [
-  provideOwlDateTime(),
-  provideOwlNativeDateTime(),
-  provideOwlDateTimeOptions({
-    multiYear: {
-      yearsPerRow: 4,
-      yearRows: 5
-    }
-  })
-]
-```
-
-#### `provideOwlDialog()`
-
-Provides dialog service separately. **Note:** This is automatically included in `provideOwlDateTime()`, so you typically don't need to call this separately.
-
-```typescript
-providers: [
-  provideOwlDialog() // Only if you need dialog service separately
-]
-```
-
-## Migration Examples
-
-### Example 1: Basic Setup
+The library needs a date adapter only. `provideOwlDateTime` is for the options, it is not required.
 
 **Before:**
 ```typescript
-import { OwlDateTimeModule, OwlNativeDateTimeModule } from '@dintecom/ngx-datetime-picker';
-
 @NgModule({
   imports: [OwlDateTimeModule, OwlNativeDateTimeModule]
 })
 export class AppModule { }
-```
 
-**After:**
-```typescript
-import { provideOwlDateTime, provideOwlNativeDateTime } from '@dintecom/ngx-datetime-picker';
-
-bootstrapApplication(AppComponent, {
-  providers: [
-    provideOwlDateTime(),
-    provideOwlNativeDateTime()
-  ]
-});
-```
-
-### Example 2: With Custom Options
-
-**Before:**
-```typescript
-import { OwlDateTimeModule, OwlNativeDateTimeModule, OptionsTokens } from '@dintecom/ngx-datetime-picker';
-
-@NgModule({
-  imports: [OwlDateTimeModule, OwlNativeDateTimeModule],
-  providers: [
-    {
-      provide: OptionsTokens.all,
-      useValue: {
-        multiYear: { yearsPerRow: 4, yearRows: 5 }
-      }
-    }
-  ]
-})
-export class AppModule { }
-```
-
-**After:**
-```typescript
-import { provideOwlDateTime, provideOwlNativeDateTime, provideOwlDateTimeOptions } from '@dintecom/ngx-datetime-picker';
-
+// or
 bootstrapApplication(AppComponent, {
   providers: [
     provideOwlDateTime(),
     provideOwlNativeDateTime(),
-    provideOwlDateTimeOptions({
-      multiYear: { yearsPerRow: 4, yearRows: 5 }
-    })
+    provideOwlDateTimeOptions({ multiYear: { yearRows: 5 } })
   ]
 });
-```
-
-### Example 3: Unix Timestamp Adapter
-
-**Before:**
-```typescript
-import { OwlDateTimeModule } from '@dintecom/ngx-datetime-picker';
-import { OwlUnixTimestampDateTimeModule } from '@dintecom/ngx-datetime-picker';
-
-@NgModule({
-  imports: [OwlDateTimeModule, OwlUnixTimestampDateTimeModule]
-})
-export class AppModule { }
 ```
 
 **After:**
 ```typescript
-import { provideOwlDateTime, provideOwlUnixTimestampDateTime } from '@dintecom/ngx-datetime-picker';
-
 bootstrapApplication(AppComponent, {
   providers: [
-    provideOwlDateTime(),
-    provideOwlUnixTimestampDateTime()
+    provideOwlNativeDateTime(),
+    provideOwlDateTime({ multiYear: { yearRows: 5 } })
   ]
 });
 ```
 
-### Example 4: Standalone Component
+The components and directives are standalone: import `OwlDateTimeComponent`, `OwlDateTimeInputDirective`,
+`OwlDateTimeTriggerDirective`, `OwlDateTimeInlineComponent` and the others where they are used.
+
+| Removed                                                                 | Use instead                                                    |
+| :---------------------------------------------------------------------- | :------------------------------------------------------------- |
+| `OwlDateTimeModule`                                                     | the standalone components and directives                       |
+| `OwlNativeDateTimeModule`, `owlNativeDateTimeProviders()`               | `provideOwlNativeDateTime()`                                   |
+| `OwlUnixTimestampDateTimeModule`                                        | `provideOwlUnixTimestampDateTime()`                            |
+| `provideOwlNativeDateTimeWithFormats(formats)`, `owlNativeDateTimeProvidersWithFormats(formats)` | `provideOwlNativeDateTime(formats)`   |
+| `provideOwlUnixTimestampDateTimeWithFormats(formats)`                   | `provideOwlUnixTimestampDateTime(formats)`                     |
+| `provideOwlDateTime()` without options, `owlDateTimeProviders()`, `provideOwlDialog()` | nothing, the library provides its services itself |
+| `provideOwlDateTimeOptions(options)`                                    | `provideOwlDateTime(options)`                                  |
+| `OptionsTokens.all`, `OptionsTokens.multiYear`                          | `OWL_DATE_TIME_OPTIONS`                                        |
+| `Options`, `DefaultOptions`                                             | `OwlDateTimeOptions`, `OwlDateTimePartialOptions`              |
+| `OWL_DATE_TIME_LOCALE_PROVIDER`                                         | nothing, `OWL_DATE_TIME_LOCALE` defaults to `LOCALE_ID`        |
+| `OWL_DTPICKER_SCROLL_STRATEGY`, `OWL_DIALOG_SCROLL_STRATEGY`            | the `scrollStrategy` option, `DEFAULT_DIALOG_CONFIG` of the CDK |
+
+The adapter functions return `Provider[]`, so they work in the `providers` of a component too.
+Their formats are partial: give only the formats to change, the others are the default ones of the adapter.
+The formats are typed per adapter: `OwlNativeDateTimeFormats` and `OwlUnixTimestampDateTimeFormats`
+take `Intl.DateTimeFormatOptions`; `OwlDateTimeFormats` is generic, `OwlDateTimeFormats<TDisplay, TParse>`.
+
+## Options
+
+`provideOwlDateTime(options)` works in the application config, in the `providers` of a route and of a component.
+Each level gives only what it changes, the rest comes from the level above. An input set on the element wins.
+
+More inputs have a global option now: `pickerMode`, `panelClass`, `backdropClass`, `rangeSeparator`,
+`firstDayOfWeek`, `hideOtherMonths`, `showCalendarWeeks`, `hour12Timer`, `showSecondsTimer`, `stepHour`,
+`stepMinute`, `stepSecond`. See [Global options](README.md#global-options).
+
+The `scrollStrategy` option is a factory, `inject()` works in it:
 
 ```typescript
-import { Component } from '@angular/core';
-import {
-  OwlDateTimeComponent,
-  OwlDateTimeTriggerDirective,
-  OwlDateTimeInputDirective
-} from '@dintecom/ngx-datetime-picker';
-
-@Component({
-  selector: 'app-date-picker',
-  standalone: true,
-  imports: [
-    OwlDateTimeComponent,
-    OwlDateTimeTriggerDirective,
-    OwlDateTimeInputDirective
-  ],
-  template: `
-    <input [owlDateTime]="dt1" [owlDateTimeTrigger]="dt1">
-    <owl-date-time #dt1></owl-date-time>
-  `
-})
-export class DatePickerComponent { }
-```
-
-**In main.ts or app.config.ts:**
-```typescript
-import { ApplicationConfig } from '@angular/core';
-import { provideOwlDateTime, provideOwlNativeDateTime } from '@dintecom/ngx-datetime-picker';
-
-export const appConfig: ApplicationConfig = {
-  providers: [
-    provideOwlDateTime(),
-    provideOwlNativeDateTime()
-  ]
-};
-```
-
-## Lazy Loading
-
-For lazy-loaded routes, you can provide the date-time picker at the route level:
-
-```typescript
-import { Route } from '@angular/router';
-import { provideOwlDateTime, provideOwlNativeDateTime } from '@dintecom/ngx-datetime-picker';
-
-export const routes: Route[] = [
-  {
-    path: 'feature',
-    loadComponent: () => import('./feature/feature.component'),
-    providers: [
-      provideOwlDateTime(),
-      provideOwlNativeDateTime()
-    ]
-  }
-];
-```
-
-## Troubleshooting
-
-### Error: "No provider found for DateTimeAdapter"
-
-**Solution:** Make sure you're providing a date adapter:
-
-```typescript
-providers: [
-  provideOwlDateTime(),
-  provideOwlNativeDateTime() // ← Don't forget this!
-]
-```
-
-### Error: "No provider found for OWL_DATE_TIME_FORMATS"
-
-**Solution:** The date adapter provider should include the formats. Make sure you're using the complete provider function like `provideOwlNativeDateTime()`.
-
-### Components not working after migration
-
-**Solution:** Make sure standalone components are imported in your component's `imports` array:
-
-```typescript
-@Component({
-  standalone: true,
-  imports: [
-    OwlDateTimeComponent,
-    OwlDateTimeTriggerDirective,
-    OwlDateTimeInputDirective
-  ]
+provideOwlDateTime({
+  scrollStrategy: () => inject(Overlay).scrollStrategies.reposition()
 })
 ```
 
-## Timeline
+## Dialog mode
 
-- **v20.0.0** (Current): Provider functions introduced, NgModules deprecated
-- **v21.0.0** (Future): NgModules will be removed
+`pickerMode="dialog"` opens a CDK dialog. It follows the `DEFAULT_DIALOG_CONFIG` of the project, its container
+is `cdk-dialog-container` instead of `owl-dialog-container`. It plays the leave animation of the picker
+before it closes.
+See [Dialog mode](README.md#dialog-mode).
 
-## Need Help?
+## Signal inputs
 
-If you encounter any issues during migration, please open an issue on GitHub with:
-- Your current setup (NgModule code)
-- What you tried (Provider code)
-- The error message you're seeing
+The templates do not change. The code that reads or sets the inputs and the state does:
 
-Happy migrating! 🚀
+| Before                                      | After                                                              |
+| :------------------------------------------ | :----------------------------------------------------------------- |
+| `picker.opened`                             | `picker.isOpen()`                                                  |
+| `picker.opened = true`, `picker.open()`     | `picker.open()`, or the `[opened]` binding                         |
+| `picker.disabled`                           | `picker.isDisabled()`                                              |
+| `picker.startAt`                            | `picker.startDate()` (the input `startAt()`, or the value)         |
+| `picker.selected`, `picker.selecteds`       | `picker.selected()`, `picker.selecteds()`                          |
+| `picker.pickerType`, `picker.pickerMode` …  | `picker.pickerType()`, `picker.pickerMode()` …                     |
+| `input.value`, `input.values`               | `input.currentValue()`, `input.currentValues()`                    |
+| `input.min`, `input.max`                    | `input.minDate()`, `input.maxDate()` (with the `strictFormat` defaults) |
+| `input.disabled = true`                     | the `[disabled]` binding, or a form control                        |
+| `input.disabledChange`, `picker.disabledChange` | the `isDisabled()` signals                                     |
+| `trigger.disabled`                          | `trigger.isDisabled()`                                             |
+| `calendar.currentView = view`               | `calendar.setView(view)`; `calendar.currentView()` reads it        |
+| `inline.value`, `inline.values`             | `inline.selected()`, `inline.selecteds()`                          |
+
+An input is set through its binding in the template, or with `componentRef.setInput()`.
+
+## Renamed and changed
+
+| Before                                                                 | After                                                              |
+| :--------------------------------------------------------------------- | :----------------------------------------------------------------- |
+| `#view="owlYearView"` on `owl-date-time-month-view`, `"owlMonthView"` on `owl-date-time-year-view` (they were swapped) | `"owlMonthView"` on the month view, `"owlYearView"` on the year view |
+| `(change)` of `owl-date-time-year-view` and `owl-date-time-multi-year-view` | `(selectedChange)`                                        |
+| `(select)` of `[owl-date-time-calendar-body]`                          | `(selectedValueChange)`                                            |
+| `enum DateView`                                                        | a constant object with the same values; `'month'`, `'year'` and `'multi-years'` work as `startView` too |
+| `picker.confirmSelectedChange.emit(value)`, `input.valueChange.emit(value)` | they are `Subject`s: `.next(value)`                         |
+| `(beforePickerOpen)` and `(afterPickerOpen)` gave `null`               | they give nothing                                                  |
+| `(afterPickerClosed)` gave `[]` in the single mode without a value     | it gives `null`                                                    |
+| `(dateTimeChange)`, `(dateTimeInput)` typed as `any`                   | `OwlDateTimeInputEvent<T>`                                         |
+| `timer.upHourEnabled()` and the other `…Enabled()` methods, `hourInput.upBtnClicked()`, `downBtnClicked()` | removed from the public API |
+| `NumberFixedLenPipe`                                                   | removed, it was not used                                           |
+| `owl-date-time-timer-box` without `[min]` and `[max]`                  | they are required inputs                                           |
+| `(selectedChange)` of `owl-date-time-month-view` typed as `T \| null` | `T`: it always gives the selected date                           |
+
+The popup is created on each opening, so it takes the `panelClass`, `backdropClass` and `scrollStrategy`
+of the picker as they are at that moment. Before, it kept the ones of the first opening.
+
+Without `firstDayOfWeek`, the week starts on the day of the locale from the week info of `Intl.Locale`
+(`getWeekInfo()`: Chrome and Edge 130, Safari 17, Firefox 153 and Firefox ESR 153). The locale data of Angular
+(`registerLocaleData`) is not read for it any more. A locale of no region starts on Monday, as in Intl: it was Sunday.
+
+`owl-hour-input` takes a typed hour as it is in the 24-hour mode. Before, it added 12 to an hour
+typed in the afternoon in this mode too.
+
+The picker reads the keys by `event.key` (`'ArrowLeft'`, `'Enter'`, `'Escape'`), not by the deprecated `keyCode`.
+A browser gives both, so nothing changes for the users. A keyboard event made in code must have the `key`:
+one with the `keyCode` only is not taken any more.
+
+## Removed from the adapters
+
+`DateTimeAdapter.firstDayOfTheWeek` and `firstMonthOfTheYear` are removed. Use the `firstDayOfWeek` input or option
+for the first day of the week.
+
+For the authors of adapters: the protected `_localeChanges`, `millisecondsInDay` and `milliseondsInMinute`
+of `DateTimeAdapter` are removed, as is `useUtcForDisplay` of the pre-made adapters, a leftover of Internet Explorer.
+`localeChanges` emits on `setLocale()`. `getValidDateOrNull()` is new: the given value if it is a valid date, otherwise `null`.
+`differenceInCalendarDays()` returns `number | null`, `null` when a date is invalid, as the pre-made adapters did.
+`isEqual()` and `isSameDay()` take `T | null`, the picker passes `null` for no date. An adapter that declares `T`
+still compiles, its methods only need to return `false` for `null`.
+
+The library is compiled in the strict mode of TypeScript: its types say `| null` where a value can be `null`,
+so an application in the strict mode may need to check for it, as in `selected()` of the picker.
+
+## Events
+
+`beforePickerClose` is new: it is emitted when the leave animation of the popup or the dialog starts,
+`afterPickerClosed` when it is done.
+
+Where the animations of Angular are disabled, the picker opens and closes at once.
+Before, it never emitted `afterPickerOpen` there and `isOpen()` stayed `false`, and it closed only after
+the time of the leave animation.
+A picker closed while its enter animation runs emits no `afterPickerOpen` any more.
+
+## Labels
+
+The labels of `OwlDateTimeIntl` are one signal, `labels`, the `changes` stream is removed: the pickers show a change of the labels at once.
+
+| Before                                                   | After                                                                  |
+| :------------------------------------------------------- | :--------------------------------------------------------------------- |
+| `override cancelBtnLabel = 'Annuler';` in a subclass     | `override readonly labels = signal({ ...OWL_DATE_TIME_DEFAULT_LABELS, cancelBtnLabel: 'Annuler' });` |
+| `intl.cancelBtnLabel = 'Annuler'; intl.changes.next();`  | `intl.labels.update(labels => ({ ...labels, cancelBtnLabel: 'Annuler' }))`, or `intl.labels.set(allLabels)` |
+| `intl.cancelBtnLabel`                                    | `intl.labels().cancelBtnLabel`                                         |
+
+`OwlDateTimeLabels` is the type of the labels, `OWL_DATE_TIME_DEFAULT_LABELS` are the English ones, the default ones.
+The labels of the timer inputs for screen readers are new: `hourInputLabel`, `minuteInputLabel` and `secondInputLabel`.
+They were in English only.
+The label getters of the timer (`upHourButtonLabel` and the others) and of the container (`cancelLabel`, `setLabel`,
+`fromLabel`, `toLabel`) are removed: read the labels from `OwlDateTimeIntl`.
+
+`OwlDateTimeIntl.prevMultiYearLabel` and `nextMultiYearLabel` have a `{count}` placeholder for the number of years
+on a page of the multi-year view: `'Previous {count} years'`. A custom label without it is shown as is.

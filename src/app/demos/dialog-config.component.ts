@@ -13,7 +13,6 @@ import {
  */
 @Component({
   selector: 'app-dialog-config',
-  standalone: true,
   imports: [
     FormsModule,
     DatePipe,
@@ -23,8 +22,8 @@ import {
   ],
   template: `
     <div class="demo-container">
-      <h2>Dialog Configuration</h2>
-      <p class="description">Dialog modes, scroll strategies, backdrop styling, and custom classes.</p>
+      <h2 class="demo-title">💬 Dialog Configuration</h2>
+      <p class="demo-description">Dialog modes, scroll strategies, backdrop styling, and custom classes.</p>
 
       <!-- Popup vs Dialog Mode -->
       <section class="demo-section">
@@ -90,8 +89,8 @@ import {
         <p class="hint">Control how the picker behaves when the page is scrolled</p>
 
         <div class="info-box">
-          <strong>OWL_DIALOG_SCROLL_STRATEGY_PROVIDER</strong>
-          <p>The scroll strategy determines what happens when the user scrolls while the picker is open:</p>
+          <strong>The scrollStrategy option</strong>
+          <p>The scroll strategy determines what happens when the user scrolls while the popup is open:</p>
           <ul>
             <li><code>block</code> - Prevents scrolling (default)</li>
             <li><code>reposition</code> - Repositions picker on scroll</li>
@@ -102,36 +101,32 @@ import {
 
         <div class="config-card">
           <h4>Configuration in main.ts</h4>
-          <pre><code>import &#123;
+          <pre><code>import &#123; inject &#125; from '&#64;angular/core';
+import &#123; Overlay &#125; from '&#64;angular/cdk/overlay';
+import &#123;
   provideOwlDateTime,
-  OWL_DIALOG_SCROLL_STRATEGY_PROVIDER
+  provideOwlNativeDateTime
 &#125; from '&#64;dintecom/ngx-datetime-picker';
-import &#123; Overlay, ScrollStrategy &#125; from '&#64;angular/cdk/overlay';
 
-// Default configuration (already included in provideOwlDateTime)
+// Default configuration: the popup blocks the scroll of the page
 bootstrapApplication(AppComponent, &#123;
   providers: [
-    provideOwlDateTime(), // Includes scroll strategy provider
     provideOwlNativeDateTime()
   ]
 &#125;);
 
-// Custom scroll strategy
-export function scrollStrategyFactory(overlay: Overlay): () => ScrollStrategy &#123;
-  return () => overlay.scrollStrategies.close(); // Close on scroll
-&#125;
-
+// Custom scroll strategy of the popups: a factory, inject() works in it
 bootstrapApplication(AppComponent, &#123;
   providers: [
-    provideOwlDateTime(),
     provideOwlNativeDateTime(),
-    &#123;
-      provide: OWL_DIALOG_SCROLL_STRATEGY_PROVIDER,
-      useFactory: scrollStrategyFactory,
-      deps: [Overlay]
-    &#125;
+    provideOwlDateTime(&#123;
+      scrollStrategy: () => inject(Overlay).scrollStrategies.close() // Close on scroll
+    &#125;)
   ]
-&#125;);</code></pre>
+&#125;);
+
+// The dialog mode is a CDK dialog: it takes the scroll strategy
+// and the rest of its behavior from the dialog config of the project</code></pre>
         </div>
 
         <div class="strategy-grid">
@@ -141,7 +136,9 @@ bootstrapApplication(AppComponent, &#123;
               <h5>Block Strategy</h5>
             </div>
             <p>Prevents page scrolling while picker is open</p>
-            <code>overlay.scrollStrategies.block()</code>
+            <pre><code>overlay
+  .scrollStrategies
+  .block()</code></pre>
           </div>
 
           <div class="strategy-card">
@@ -150,7 +147,9 @@ bootstrapApplication(AppComponent, &#123;
               <h5>Reposition Strategy</h5>
             </div>
             <p>Automatically repositions picker on scroll</p>
-            <code>overlay.scrollStrategies.reposition()</code>
+            <pre><code>overlay
+  .scrollStrategies
+  .reposition()</code></pre>
           </div>
 
           <div class="strategy-card">
@@ -159,7 +158,9 @@ bootstrapApplication(AppComponent, &#123;
               <h5>Close Strategy</h5>
             </div>
             <p>Closes picker when user scrolls</p>
-            <code>overlay.scrollStrategies.close()</code>
+            <pre><code>overlay
+  .scrollStrategies
+  .close()</code></pre>
           </div>
 
           <div class="strategy-card">
@@ -168,7 +169,9 @@ bootstrapApplication(AppComponent, &#123;
               <h5>Noop Strategy</h5>
             </div>
             <p>Does nothing - picker stays in place</p>
-            <code>overlay.scrollStrategies.noop()</code>
+            <pre><code>overlay
+  .scrollStrategies
+  .noop()</code></pre>
           </div>
         </div>
       </section>
@@ -258,15 +261,26 @@ bootstrapApplication(AppComponent, &#123;
 &lt;/owl-date-time&gt;
 
 // In styles.scss (must be in global styles)
-.custom-panel &#123;
-  border-radius: 16px !important;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3) !important;
-  border: 2px solid #673ab7 !important;
-&#125;
-
+// The class is on the overlay pane: style the surface of the picker,
+// .owl-dt-container, so that it animates with the picker
 .custom-panel .owl-dt-container &#123;
+  border-radius: 16px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  border: 2px solid #673ab7;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
+&#125;
+
+// The parts of the picker that have their own colors
+.custom-panel .owl-dt-calendar-control,
+.custom-panel .owl-dt-calendar-table .owl-dt-calendar-cell,
+.custom-panel .owl-dt-container-buttons &#123;
+  color: white;
+&#125;
+
+.custom-panel .owl-dt-calendar-table .owl-dt-calendar-cell-selected &#123;
+  background-color: white;
+  color: #764ba2;
 &#125;</code></pre>
         </div>
       </section>
@@ -321,7 +335,6 @@ import &#123; Component, signal &#125; from '&#64;angular/core';
 
 &#64;Component(&#123;
   selector: 'app-my-component',
-  standalone: true,
   imports: [
     OwlDateTimeComponent,
     OwlDateTimeTriggerDirective,
@@ -382,18 +395,6 @@ export class MyComponent &#123;
       padding: 2rem;
       max-width: 1200px;
       margin: 0 auto;
-    }
-
-    h2 {
-      color: #1976d2;
-      margin-bottom: 0.5rem;
-      font-size: 2rem;
-    }
-
-    .description {
-      color: #666;
-      margin-bottom: 2rem;
-      font-size: 1rem;
     }
 
     .demo-section {
@@ -539,7 +540,8 @@ export class MyComponent &#123;
       margin-bottom: 0.5rem;
     }
 
-    code {
+    /* Inline code: the code blocks in pre have their own style */
+    :not(pre) > code {
       background: #e1bee7;
       padding: 0.2rem 0.4rem;
       border-radius: 3px;
@@ -591,12 +593,6 @@ export class MyComponent &#123;
       padding: 1.25rem;
       border-radius: 8px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-      transition: transform 0.2s;
-    }
-
-    .strategy-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(103, 58, 183, 0.2);
     }
 
     .strategy-header {
@@ -618,9 +614,19 @@ export class MyComponent &#123;
       font-size: 0.9rem;
     }
 
-    .strategy-card code {
-      display: block;
+    .strategy-card pre {
+      margin: 0;
+      padding: 0.5rem 0.75rem;
+      background: #e1bee7;
+      border-radius: 3px;
+      overflow-x: auto;
+    }
+
+    .strategy-card pre code {
+      padding: 0;
+      color: #4a148c;
       font-size: 0.8rem;
+      line-height: 1.5;
     }
 
     .best-practices-grid {
@@ -636,12 +642,6 @@ export class MyComponent &#123;
       border-radius: 8px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.1);
       text-align: center;
-      transition: transform 0.2s;
-    }
-
-    .practice-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(103, 58, 183, 0.2);
     }
 
     .practice-icon {
@@ -673,11 +673,42 @@ export class MyComponent &#123;
       opacity: 0.5 !important;
     }
 
-    ::ng-deep .custom-panel-demo {
-      overflow: hidden;
-      border-radius: 12px !important;
-      box-shadow: 0 8px 32px rgba(103, 58, 183, 0.3) !important;
-      border: 2px solid #9575cd !important;
+    /* The class is on the overlay pane, the surface that animates is .owl-dt-container in it */
+    ::ng-deep .custom-panel-demo .owl-dt-container {
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(103, 58, 183, 0.3);
+      border: 2px solid #9575cd;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    ::ng-deep .custom-panel-demo .owl-dt-calendar-control,
+    ::ng-deep .custom-panel-demo .owl-dt-calendar-table .owl-dt-calendar-cell,
+    ::ng-deep .custom-panel-demo .owl-dt-container-buttons {
+      color: white;
+    }
+
+    ::ng-deep .custom-panel-demo .owl-dt-calendar-table .owl-dt-calendar-header {
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    ::ng-deep .custom-panel-demo .owl-dt-calendar-table .owl-dt-calendar-cell-today:not(.owl-dt-calendar-cell-selected) {
+      border-color: rgba(255, 255, 255, 0.7);
+    }
+
+    ::ng-deep .custom-panel-demo .owl-dt-calendar-table .owl-dt-calendar-cell-selected {
+      background-color: white;
+      color: #764ba2;
+    }
+
+    ::ng-deep .custom-panel-demo .owl-dt-calendar-table .owl-dt-calendar-cell-disabled > .owl-dt-calendar-cell-content:not(.owl-dt-calendar-cell-selected) {
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    ::ng-deep .custom-panel-demo .owl-dt-timer-box .owl-dt-timer-input {
+      color: white;
+      background: transparent;
+      border-color: rgba(255, 255, 255, 0.7);
     }
   `]
 })

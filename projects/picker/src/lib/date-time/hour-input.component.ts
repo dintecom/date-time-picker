@@ -1,98 +1,78 @@
-/**
- * hour-input.component
- */
-
-import {
-    Component,
-    computed,
-    forwardRef,
-    inject,
-    input,
-    model
-} from '@angular/core';
-import { OwlDateTimeIntl } from './date-time-picker-intl.service';
+import { booleanAttribute, Component, computed, forwardRef, inject, input, model } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { OwlDateTimeIntl } from './date-time-picker-intl.service';
+import { numberInput } from './date-time.class';
+import { OWL_DATE_TIME_OPTIONS } from './options';
 import { OwlTimerBoxComponent } from './timer-box.component';
 
+/** An input of an hour from 0 to 23, with the AM/PM button in the hour12Timer mode. A form control. */
 @Component({
-    exportAs: 'owlHourInput',
     selector: 'owl-hour-input',
+    exportAs: 'owlHourInput',
     templateUrl: './hour-input.component.html',
     imports: [OwlTimerBoxComponent],
     host: {
-        '[class.owl-hour-input]': 'owlHourInputClass'
+        class: 'owl-hour-input'
     },
-    providers: [
-        {
-            provide: NG_VALUE_ACCESSOR,
-            useExisting: forwardRef(() => OwlHourInputComponent),
-            multi: true
-        }
-    ]
+    providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => OwlHourInputComponent), multi: true }]
 })
 export class OwlHourInputComponent implements ControlValueAccessor {
-    private readonly pickerIntl = inject(OwlDateTimeIntl);
+    protected readonly pickerIntl = inject(OwlDateTimeIntl);
+    private readonly options = inject(OWL_DATE_TIME_OPTIONS);
 
-    readonly upBtnAriaLabel = input<string>(undefined);
-    readonly downBtnAriaLabel = input<string>(undefined);
+    readonly upBtnAriaLabel = input<string>();
+    readonly downBtnAriaLabel = input<string>();
+
+    /** The arrows go from the min to the max and back */
     readonly min = input(0);
     readonly max = input(23);
-    readonly step = input(1);
-    readonly hour12Timer = input<boolean>(undefined);
 
+    /** Hours to change per step. Defaults to the stepHour global option. */
+    readonly step = input(this.options.stepHour, { transform: numberInput(this.options.stepHour) });
+
+    /** Whether the input is in hour12 format. Defaults to the hour12Timer global option. */
+    readonly hour12Timer = input(this.options.hour12Timer, { transform: booleanAttribute });
+
+    /** The hour, from 0 to 23 */
     readonly value = model<number>();
+
     readonly disabled = model<boolean>();
 
-    protected readonly isPM = computed(() => {
-        const hours = this.value();
-        return hours >= 12 && hours <= 23;
-    });
+    protected readonly isPM = computed(() => (this.value() ?? 0) >= 12);
 
     protected readonly hour12ButtonLabel = computed(() =>
-        this.isPM()
-            ? this.pickerIntl.hour12PMLabel
-            : this.pickerIntl.hour12AMLabel
+        this.isPM() ? this.pickerIntl.labels().hour12PMLabel : this.pickerIntl.labels().hour12AMLabel
     );
 
+    /** The value the box shows: the hour of the 12-hour clock in the hour12Timer mode */
     protected readonly boxValue = computed(() => {
         const hours = this.value();
-
-        if (!this.hour12Timer()) {
+        if (hours === undefined || !this.hour12Timer()) {
             return hours;
         }
         if (hours === 0) {
             return 12;
         }
-        if (hours > 12 && hours < 24) {
-            return hours - 12;
-        }
-        return hours;
+        return hours > 12 ? hours - 12 : hours;
     });
 
-    get owlHourInputClass(): boolean {
-        return true;
-    }
+    private onChange?: (value: number) => void;
+    private onTouched?: () => void;
 
-    public upBtnClicked(): void {
-        // Emits `valueChange` via the model; does not touch the forms value.
-        this.value.set(this.value() + this.step());
-    }
-
-    public downBtnClicked(): void {
-        this.value.set(this.value() - this.step());
-    }
-
-    public setValueViaInput(hours: number): void {
-        if (this.value() && this.isPM() && hours >= 1 && hours <= 11) {
-            hours = hours + 12;
-        } else if (this.value() && !this.isPM() && hours === 12) {
-            hours = 0;
+    /** Sets the typed hour: in the hour12Timer mode it is an hour of the 12-hour clock */
+    setValueViaInput(hours: number): void {
+        if (this.hour12Timer()) {
+            if (this.isPM() && hours >= 1 && hours <= 11) {
+                hours += 12;
+            } else if (!this.isPM() && hours === 12) {
+                hours = 0;
+            }
         }
-
         this.commitValue(hours);
     }
 
-    public setValue(hours: number): void {
+    /** Sets the hour the arrows step to: past the max it is the min, past the min it is the max */
+    setValue(hours: number): void {
         if (hours < this.min()) {
             this.commitValue(this.max());
         } else if (hours > this.max()) {
@@ -102,42 +82,38 @@ export class OwlHourInputComponent implements ControlValueAccessor {
         }
     }
 
-    public setMeridian(): void {
-        // Toggle AM/PM by shifting the hour by 12; `isPM` recomputes from value.
-        const hours = this.value() + (this.isPM() ? -12 : 12);
-
+    /** Toggles AM and PM: the hour moves by 12 */
+    setMeridian(): void {
+        const value = this.value();
+        if (value === undefined) {
+            return;
+        }
+        const hours = value + (this.isPM() ? -12 : 12);
         if (hours >= 0 && hours <= 23) {
             this.setValue(hours);
         }
     }
 
-    /**
-     * Update the value (which emits `valueChange` through the model) and notify
-     * the forms API, mirroring the behaviour of the old value setter.
-     */
-    private commitValue(value: number): void {
-        this.value.set(value);
-        this.onChange(value);
-        this.onTouch(value);
-    }
-
-    onChange: any = () => {};
-
-    onTouch: any = () => {};
-
-    writeValue(value: any) {
+    writeValue(value: number): void {
         this.value.set(value);
     }
 
-    registerOnChange(fn: any) {
+    registerOnChange(fn: (value: number) => void): void {
         this.onChange = fn;
     }
 
-    registerOnTouched(fn: any) {
-        this.onTouch = fn;
+    registerOnTouched(fn: () => void): void {
+        this.onTouched = fn;
     }
 
     setDisabledState(isDisabled: boolean): void {
         this.disabled.set(isDisabled);
+    }
+
+    /** Sets the value from the user: the model emits it, and the form control takes it */
+    private commitValue(value: number): void {
+        this.value.set(value);
+        this.onChange?.(value);
+        this.onTouched?.();
     }
 }

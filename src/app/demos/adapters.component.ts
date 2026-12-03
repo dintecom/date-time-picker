@@ -13,7 +13,6 @@ import {
  */
 @Component({
   selector: 'app-adapters',
-  standalone: true,
   imports: [
     FormsModule,
     DatePipe,
@@ -23,8 +22,8 @@ import {
   ],
   template: `
     <div class="demo-container">
-      <h2>Date Adapters & Formats</h2>
-      <p class="description">Work with different date implementations and custom formats.</p>
+      <h2 class="demo-title">🔄 Date Adapters & Formats</h2>
+      <p class="demo-description">Work with different date implementations and custom formats.</p>
 
       <!-- Native Date Adapter -->
       <section class="demo-section">
@@ -75,7 +74,6 @@ import {
 
 bootstrapApplication(AppComponent, &#123;
   providers: [
-    provideOwlDateTime(),
     provideOwlUnixTimestampDateTime(), // Instead of provideOwlNativeDateTime()
   ]
 &#125;);</code></pre>
@@ -114,30 +112,27 @@ bootstrapApplication(AppComponent, &#123;
       <!-- Custom Format Configuration -->
       <section class="demo-section">
         <h3>🎨 Custom Date Formats</h3>
-        <p class="hint">Override default formats for display and parsing</p>
+        <p class="hint">Change only the formats you need, the others stay the default ones of the adapter</p>
         <div class="info-box">
           <strong>Custom Format Configuration:</strong>
           <pre><code>import &#123;
-  provideOwlNativeDateTimeWithFormats,
-  OwlDateTimeFormats
+  provideOwlNativeDateTime,
+  OwlNativeDateTimeFormats
 &#125; from '&#64;dintecom/ngx-datetime-picker';
 
-const customFormats: OwlDateTimeFormats = &#123;
-  parseInput: 'DD/MM/YYYY HH:mm',
-  fullPickerInput: 'DD/MM/YYYY HH:mm:ss',
-  datePickerInput: 'DD/MM/YYYY',
-  timePickerInput: 'HH:mm:ss',
-  monthYearLabel: 'MMM YYYY',
-  dateA11yLabel: 'LL',
-  monthYearA11yLabel: 'MMMM YYYY'
+// The formats of the native adapter are Intl.DateTimeFormatOptions
+const customFormats: Partial&lt;OwlNativeDateTimeFormats&gt; = &#123;
+  fullPickerInput: &#123; year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' &#125;,
+  datePickerInput: &#123; year: 'numeric', month: 'short', day: 'numeric' &#125;
 &#125;;
 
 bootstrapApplication(AppComponent, &#123;
   providers: [
-    provideOwlDateTime(),
-    provideOwlNativeDateTimeWithFormats(customFormats)
+    provideOwlNativeDateTime(customFormats)
   ]
 &#125;);</code></pre>
+          <p>Each adapter has its own type of the formats: <code>OwlNativeDateTimeFormats</code>,
+            <code>OwlUnixTimestampDateTimeFormats</code>. An adapter of another package gives its own.</p>
         </div>
       </section>
 
@@ -272,94 +267,59 @@ bootstrapApplication(AppComponent, &#123;
         </div>
       </section>
 
-      <!-- Available Format Tokens -->
+      <!-- Format Option Reference -->
       <section class="demo-section">
-        <h3>📖 Format Token Reference</h3>
+        <h3>📖 Format Option Reference</h3>
+        <p class="hint">A format of the pre-made adapters is an <code>Intl.DateTimeFormatOptions</code> object:
+          the locale puts its parts in order and gives the separators</p>
         <div class="token-grid">
           <div class="token-category">
-            <h4>Date Tokens</h4>
+            <h4>Date Options</h4>
             <div class="token-list">
               <div class="token-item">
-                <code>d</code>
-                <span>Day (1-31)</span>
+                <code>year: 'numeric' | '2-digit'</code>
+                <span>2026 or 26</span>
               </div>
               <div class="token-item">
-                <code>dd</code>
-                <span>Day (01-31)</span>
+                <code>month: 'numeric' | '2-digit'</code>
+                <span>2 or 02</span>
               </div>
               <div class="token-item">
-                <code>E</code>
-                <span>Day of week (Mon)</span>
+                <code>month: 'short' | 'long'</code>
+                <span>Feb or February</span>
               </div>
               <div class="token-item">
-                <code>EEEE</code>
-                <span>Day of week (Monday)</span>
+                <code>day: 'numeric' | '2-digit'</code>
+                <span>3 or 03</span>
               </div>
               <div class="token-item">
-                <code>M</code>
-                <span>Month (1-12)</span>
-              </div>
-              <div class="token-item">
-                <code>MM</code>
-                <span>Month (01-12)</span>
-              </div>
-              <div class="token-item">
-                <code>MMM</code>
-                <span>Month (Jan)</span>
-              </div>
-              <div class="token-item">
-                <code>MMMM</code>
-                <span>Month (January)</span>
-              </div>
-              <div class="token-item">
-                <code>y</code>
-                <span>Year (2024)</span>
-              </div>
-              <div class="token-item">
-                <code>yy</code>
-                <span>Year (24)</span>
+                <code>weekday: 'short' | 'long'</code>
+                <span>Mon or Monday</span>
               </div>
             </div>
           </div>
-
           <div class="token-category">
-            <h4>Time Tokens</h4>
+            <h4>Time Options</h4>
             <div class="token-list">
               <div class="token-item">
-                <code>H</code>
-                <span>Hour 24h (0-23)</span>
+                <code>hour: 'numeric' | '2-digit'</code>
+                <span>9 or 09</span>
               </div>
               <div class="token-item">
-                <code>HH</code>
-                <span>Hour 24h (00-23)</span>
+                <code>minute: 'numeric' | '2-digit'</code>
+                <span>5 or 05</span>
               </div>
               <div class="token-item">
-                <code>h</code>
-                <span>Hour 12h (1-12)</span>
+                <code>second: 'numeric' | '2-digit'</code>
+                <span>7 or 07</span>
               </div>
               <div class="token-item">
-                <code>hh</code>
-                <span>Hour 12h (01-12)</span>
+                <code>hour12: true | false</code>
+                <span>12-hour or 24-hour clock</span>
               </div>
               <div class="token-item">
-                <code>m</code>
-                <span>Minute (0-59)</span>
-              </div>
-              <div class="token-item">
-                <code>mm</code>
-                <span>Minute (00-59)</span>
-              </div>
-              <div class="token-item">
-                <code>s</code>
-                <span>Second (0-59)</span>
-              </div>
-              <div class="token-item">
-                <code>ss</code>
-                <span>Second (00-59)</span>
-              </div>
-              <div class="token-item">
-                <code>a</code>
-                <span>AM/PM</span>
+                <code>hourCycle: 'h23' | 'h12'</code>
+                <span>The clock, when the locale default does not fit</span>
               </div>
             </div>
           </div>
@@ -371,48 +331,30 @@ bootstrapApplication(AppComponent, &#123;
         <h3>💡 Configuration Examples</h3>
 
         <div class="config-example">
-          <h4>Example 1: European Date Format (DD/MM/YYYY)</h4>
-          <pre><code>const europeanFormats: OwlDateTimeFormats = &#123;
-  parseInput: 'DD/MM/YYYY HH:mm',
-  fullPickerInput: 'DD/MM/YYYY HH:mm:ss',
-  datePickerInput: 'DD/MM/YYYY',
-  timePickerInput: 'HH:mm',
-  monthYearLabel: 'MMM YYYY',
-  dateA11yLabel: 'LL',
-  monthYearA11yLabel: 'MMMM YYYY'
-&#125;;
-
-provideOwlNativeDateTimeWithFormats(europeanFormats)</code></pre>
+          <h4>Example 1: Two-digit day and month</h4>
+          <pre><code>provideOwlNativeDateTime(&#123;
+  fullPickerInput: &#123;
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit'
+  &#125;,
+  datePickerInput: &#123; year: 'numeric', month: '2-digit', day: '2-digit' &#125;
+&#125;)</code></pre>
         </div>
 
         <div class="config-example">
-          <h4>Example 2: US Date Format (MM/DD/YYYY)</h4>
-          <pre><code>const usFormats: OwlDateTimeFormats = &#123;
-  parseInput: 'MM/DD/YYYY h:mm a',
-  fullPickerInput: 'MM/DD/YYYY h:mm:ss a',
-  datePickerInput: 'MM/DD/YYYY',
-  timePickerInput: 'h:mm a',
-  monthYearLabel: 'MMM YYYY',
-  dateA11yLabel: 'LL',
-  monthYearA11yLabel: 'MMMM YYYY'
-&#125;;
-
-provideOwlNativeDateTimeWithFormats(usFormats)</code></pre>
+          <h4>Example 2: 12-hour time with seconds</h4>
+          <pre><code>provideOwlNativeDateTime(&#123;
+  timePickerInput: &#123;
+    hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true
+  &#125;
+&#125;)</code></pre>
         </div>
 
         <div class="config-example">
-          <h4>Example 3: ISO 8601 Format</h4>
-          <pre><code>const isoFormats: OwlDateTimeFormats = &#123;
-  parseInput: 'YYYY-MM-DD HH:mm',
-  fullPickerInput: 'YYYY-MM-DDTHH:mm:ss',
-  datePickerInput: 'YYYY-MM-DD',
-  timePickerInput: 'HH:mm:ss',
-  monthYearLabel: 'YYYY MMM',
-  dateA11yLabel: 'LL',
-  monthYearA11yLabel: 'MMMM YYYY'
-&#125;;
-
-provideOwlNativeDateTimeWithFormats(isoFormats)</code></pre>
+          <h4>Example 3: Long month names in the calendar header</h4>
+          <pre><code>provideOwlNativeDateTime(&#123;
+  monthYearLabel: &#123; year: 'numeric', month: 'long' &#125;
+&#125;)</code></pre>
         </div>
       </section>
     </div>
@@ -422,18 +364,6 @@ provideOwlNativeDateTimeWithFormats(isoFormats)</code></pre>
       padding: 2rem;
       max-width: 1200px;
       margin: 0 auto;
-    }
-
-    h2 {
-      color: #1976d2;
-      margin-bottom: 0.5rem;
-      font-size: 2rem;
-    }
-
-    .description {
-      color: #666;
-      margin-bottom: 2rem;
-      font-size: 1rem;
     }
 
     .demo-section {
@@ -497,7 +427,8 @@ provideOwlNativeDateTimeWithFormats(isoFormats)</code></pre>
       line-height: 1.6;
     }
 
-    code {
+    /* Inline code: the code blocks in pre have their own style */
+    :not(pre) > code {
       background: #e3f2fd;
       padding: 0.2rem 0.4rem;
       border-radius: 3px;

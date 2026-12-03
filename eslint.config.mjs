@@ -29,7 +29,8 @@ export default defineConfig(
       "@typescript-eslint/no-empty-object-type": "warn",
       "@typescript-eslint/no-inferrable-types": "warn",
       "@typescript-eslint/no-unused-expressions": "warn",
-      "@typescript-eslint/no-unused-vars": "warn",
+      // A parameter that starts with _ is unused on purpose: the signature of a base method or of a callback
+      "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
       "@typescript-eslint/no-empty-function": "warn",
       "@angular-eslint/no-empty-lifecycle-method": "warn",
       "@typescript-eslint/class-literal-property-style": "warn",

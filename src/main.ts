@@ -1,30 +1,6 @@
 import { bootstrapApplication } from '@angular/platform-browser';
-import {
-  provideOwlDateTime,
-  provideOwlNativeDateTime,
-  provideOwlDateTimeOptions,
-  OWL_DATE_TIME_LOCALE
-} from '../projects/picker/src/public-api';
+import { appConfig } from './app/app.config';
 import { AppComponent } from './app/app.component';
-import { provideZonelessChangeDetection } from '@angular/core';
 
-bootstrapApplication(AppComponent, {
-  providers: [
-      provideZonelessChangeDetection(),
-    // OwlDateTime provider with native date adapter
-    provideOwlDateTime(),
-    provideOwlNativeDateTime(),
-    // Custom options for multi-year view
-    provideOwlDateTimeOptions({
-      multiYear: {
-        yearRows: 5,
-        yearsPerRow: 3
-      }
-    }),
-    // Custom locale
-    {
-      provide: OWL_DATE_TIME_LOCALE,
-      useValue: 'en-US'
-    }
-  ]
-})
+bootstrapApplication(AppComponent, appConfig)
+  .catch((err) => console.error(err));

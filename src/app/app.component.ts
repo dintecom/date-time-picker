@@ -18,13 +18,10 @@ interface Demo {
   id: DemoTab;
   label: string;
   icon: string;
-  description: string;
-  component: any;
 }
 
 @Component({
   selector: 'app-root',
-  standalone: true,
   imports: [
     BasicUsageComponent,
     RangeSelectionComponent,
@@ -72,54 +69,68 @@ interface Demo {
         </div>
       </nav>
 
-      <!-- Demo Info Bar -->
-      <div class="demo-info">
-        <div class="info-content">
-          <h1 class="info-title">
-            {{ getCurrentDemo().icon }} {{ getCurrentDemo().label }}
-          </h1>
-          <p class="info-description">{{ getCurrentDemo().description }}</p>
-        </div>
-      </div>
-
       <!-- Main Content -->
       <main class="main-content">
         @switch (currentDemo()) {
           @case ('basic') {
-            <app-basic-usage />
+            @defer (on immediate) {
+              <app-basic-usage />
+            }
           }
           @case ('range') {
-            <app-range-selection />
+            @defer (on immediate) {
+              <app-range-selection />
+            }
           }
           @case ('inline') {
-            <app-inline-picker />
+            @defer (on immediate) {
+              <app-inline-picker />
+            }
           }
           @case ('advanced') {
-            <app-advanced-config />
+            @defer (on immediate) {
+              <app-advanced-config />
+            }
           }
           @case ('events') {
-            <app-events-callbacks />
+            @defer (on immediate) {
+              <app-events-callbacks />
+            }
           }
           @case ('modes') {
-            <app-picker-modes />
+            @defer (on immediate) {
+              <app-picker-modes />
+            }
           }
           @case ('options') {
-            <app-custom-options />
+            @defer (on immediate) {
+              <app-custom-options />
+            }
           }
           @case ('dialog') {
-            <app-dialog-config />
+            @defer (on immediate) {
+              <app-dialog-config />
+            }
           }
           @case ('localization') {
-            <app-localization />
+            @defer (on immediate) {
+              <app-localization />
+            }
           }
           @case ('adapters') {
-            <app-adapters />
+            @defer (on immediate) {
+              <app-adapters />
+            }
           }
           @case ('lazy-providers') {
-            <app-lazy-locale-providers />
+            @defer (on immediate) {
+              <app-lazy-locale-providers />
+            }
           }
           @case ('auto-select') {
-            <app-auto-select />
+            @defer (on immediate) {
+              <app-auto-select />
+            }
           }
         }
       </main>
@@ -203,8 +214,6 @@ interface Demo {
     }
 
     .nav-content {
-      max-width: 1200px;
-      margin: 0 auto;
       display: flex;
       overflow-x: auto;
       scrollbar-width: thin;
@@ -225,11 +234,13 @@ interface Demo {
 
     .nav-item {
       position: relative;
+      flex: 1 1 0;
+      min-width: max-content;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 0.25rem;
-      padding: 1rem 1.5rem;
+      padding: 1rem 0.5rem;
       background: transparent;
       border: none;
       cursor: pointer;
@@ -244,8 +255,8 @@ interface Demo {
     }
 
     .nav-item.active {
-      color: #667eea;
-      font-weight: 600;
+      background: #eceffd;
+      color: #4f5bd5;
     }
 
     .nav-icon {
@@ -264,29 +275,6 @@ interface Demo {
       height: 3px;
       background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
       border-radius: 3px 3px 0 0;
-    }
-
-    .demo-info {
-      background: white;
-      border-bottom: 1px solid #e0e0e0;
-      padding: 2rem 1rem;
-    }
-
-    .info-content {
-      max-width: 1200px;
-      margin: 0 auto;
-    }
-
-    .info-title {
-      font-size: 2rem;
-      color: #333;
-      margin: 0 0 0.5rem 0;
-    }
-
-    .info-description {
-      font-size: 1.1rem;
-      color: #666;
-      margin: 0;
     }
 
     .main-content {
@@ -352,14 +340,6 @@ interface Demo {
         font-size: 0.8rem;
       }
 
-      .info-title {
-        font-size: 1.5rem;
-      }
-
-      .info-description {
-        font-size: 1rem;
-      }
-
       .footer-links {
         flex-direction: column;
         gap: 0.5rem;
@@ -375,90 +355,63 @@ export class AppComponent {
     {
       id: 'basic',
       label: 'Basic Usage',
-      icon: '📅',
-      description: 'Simple date, time, and datetime pickers with default settings',
-      component: BasicUsageComponent
+      icon: '📅'
     },
     {
       id: 'range',
       label: 'Range Selection',
-      icon: '📊',
-      description: 'Date range picking for bookings, reports, and analytics',
-      component: RangeSelectionComponent
+      icon: '📊'
     },
     {
       id: 'inline',
       label: 'Inline Picker',
-      icon: '📌',
-      description: 'Always-visible pickers embedded directly in your page',
-      component: InlinePickerComponent
+      icon: '📌'
     },
     {
       id: 'advanced',
       label: 'Advanced Config',
-      icon: '⚙️',
-      description: 'Min/max dates, filters, disabled dates, and step intervals',
-      component: AdvancedConfigComponent
+      icon: '⚙️'
     },
     {
       id: 'events',
       label: 'Events',
-      icon: '📡',
-      description: 'Monitor and respond to picker events in real-time',
-      component: EventsCallbacksComponent
+      icon: '📡'
     },
     {
       id: 'modes',
       label: 'Picker Modes',
-      icon: '🎈',
-      description: 'Popup, dialog, and inline display modes',
-      component: PickerModesComponent
+      icon: '🎈'
     },
     {
       id: 'options',
       label: 'Custom Options',
-      icon: '🎨',
-      description: 'Multi-year grid configuration and advanced customization',
-      component: CustomOptionsComponent
+      icon: '🎨'
     },
     {
       id: 'dialog',
       label: 'Dialog Config',
-      icon: '💬',
-      description: 'Dialog modes, scroll strategies, and custom backdrop styling',
-      component: DialogConfigComponent
+      icon: '💬'
     },
     {
       id: 'localization',
       label: 'Localization',
-      icon: '🌍',
-      description: 'Multi-language support with RTL (Right-to-Left) languages',
-      component: LocalizationComponent
+      icon: '🌍'
     },
     {
       id: 'adapters',
       label: 'Date Adapters',
-      icon: '🔄',
-      description: 'Different date implementations and custom format configurations',
-      component: AdaptersComponent
+      icon: '🔄'
     },
     {
       id: 'lazy-providers',
       label: 'Lazy Providers',
-      icon: '⚡',
-      description: 'Component-level locale providers without global configuration',
-      component: LazyLocaleProvidersComponent
+      icon: '⚡'
     },
     {
       id: 'auto-select',
       label: 'Auto-Select',
-      icon: '⚡',
-      description: 'Automatic date selection without "OK" button - like inline mode!',
-      component: AutoSelectComponent
+      icon: '⚡'
     }
   ];
 
-  getCurrentDemo(): Demo {
-    return this.demos.find(d => d.id === this.currentDemo())!;
-  }
 }

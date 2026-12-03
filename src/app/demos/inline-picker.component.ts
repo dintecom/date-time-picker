@@ -9,7 +9,6 @@ import { OwlDateTimeInlineComponent } from '../../../projects/picker/src/public-
  */
 @Component({
   selector: 'app-inline-picker',
-  standalone: true,
   imports: [
     FormsModule,
     DatePipe,
@@ -17,8 +16,8 @@ import { OwlDateTimeInlineComponent } from '../../../projects/picker/src/public-
   ],
   template: `
     <div class="demo-container">
-      <h2>Inline Picker</h2>
-      <p class="description">Always-visible pickers embedded directly in your page.</p>
+      <h2 class="demo-title">📌 Inline Picker</h2>
+      <p class="demo-description">Always-visible pickers embedded directly in your page.</p>
 
       <!-- Single Date Inline -->
       <section class="demo-section">
@@ -150,18 +149,6 @@ import { OwlDateTimeInlineComponent } from '../../../projects/picker/src/public-
       padding: 2rem;
       max-width: 1200px;
       margin: 0 auto;
-    }
-
-    h2 {
-      color: #1976d2;
-      margin-bottom: 0.5rem;
-      font-size: 2rem;
-    }
-
-    .description {
-      color: #666;
-      margin-bottom: 2rem;
-      font-size: 1rem;
     }
 
     .demo-section {

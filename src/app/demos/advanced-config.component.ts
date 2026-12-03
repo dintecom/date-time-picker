@@ -14,7 +14,6 @@ import {
  */
 @Component({
   selector: 'app-advanced-config',
-  standalone: true,
   imports: [
     FormsModule,
     DatePipe,
@@ -24,8 +23,8 @@ import {
   ],
   template: `
     <div class="demo-container">
-      <h2>Advanced Configuration</h2>
-      <p class="description">Min/max dates, filters, step intervals, and more.</p>
+      <h2 class="demo-title">⚙️ Advanced Configuration</h2>
+      <p class="demo-description">Min/max dates, filters, step intervals, and more.</p>
 
       <!-- Min/Max Dates -->
       <section class="demo-section">
@@ -153,9 +152,10 @@ import {
       <!-- Hide Other Months -->
       <section class="demo-section">
         <h3>👁️ Hide Other Months</h3>
-        <p class="hint">Only shows dates from the current month</p>
+        <p class="hint">The month view leaves empty the days of the previous and the next month around the shown one.
+          The months and the years switch as usual: use min and max to limit them.</p>
         <div class="input-group">
-          <label for="hide-other">Select date (current month only visible):</label>
+          <label for="hide-other">Select date (no days of the adjacent months):</label>
           <input
             id="hide-other"
             [(ngModel)]="hideOtherDate"
@@ -228,18 +228,6 @@ import {
       padding: 2rem;
       max-width: 800px;
       margin: 0 auto;
-    }
-
-    h2 {
-      color: #1976d2;
-      margin-bottom: 0.5rem;
-      font-size: 2rem;
-    }
-
-    .description {
-      color: #666;
-      margin-bottom: 2rem;
-      font-size: 1rem;
     }
 
     .demo-section {
@@ -343,14 +331,14 @@ export class AdvancedConfigComponent {
   yearOnlyDate = signal<Date | null>(null);
 
   // Filter for weekends only (Saturday = 6, Sunday = 0)
-  weekendFilter = (d: Date): boolean => {
-    const day = d.getDay();
+  weekendFilter = (d: Date | null): boolean => {
+    const day = d?.getDay();
     return day === 0 || day === 6;
   };
 
   // Filter for weekdays only (Monday = 1 to Friday = 5)
-  weekdayFilter = (d: Date): boolean => {
-    const day = d.getDay();
+  weekdayFilter = (d: Date | null): boolean => {
+    const day = d?.getDay() ?? 0;
     return day >= 1 && day <= 5;
   };
 }

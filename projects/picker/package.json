@@ -1,6 +1,6 @@
 {
     "name": "@dintecom/ngx-datetime-picker",
-    "version": "22.2.0",
+    "version": "22.3.0",
     "description": "Angular Date Time Picker",
     "keywords": [
         "Angular",
@@ -13,7 +13,7 @@
         "material",
         "ngx"
     ],
-    "author": "Maintained and updated by Daniel Moncada, original implementation by Daniel Pan",
+    "author": "Maintained and updated by Artem Tarasov, original implementation by Daniel Pan and Daniel Moncada",
     "license": "MIT",
     "repository": {
         "type": "git",
@@ -24,14 +24,13 @@
         "access": "public"
     },
     "peerDependencies": {
-        "@angular/common": "^21.0.0 || ^22.0.0",
-        "@angular/core": "^21.0.0 || ^22.0.0",
-        "@angular/cdk": "^21.0.0 || ^22.0.0"
+        "@angular/common": "^22.0.0",
+        "@angular/core": "^22.0.0",
+        "@angular/cdk": "^22.0.0"
     },
-    "dependencies": {
-        "tslib": "^2.6.2"
-    },
+    "sideEffects": false,
     "exports": {
+        ".": "./src/public-api.ts",
         "./assets/style/picker.min.css": {
             "default": "./assets/style/picker.min.css"
         }

@@ -1,6 +1,3 @@
-/**
- * date.utils
- */
 
 /**
  * Creates a date with the given year, month, date, hour, minute and second. Does not allow over/under-flow of the
@@ -10,9 +7,9 @@ export function createDate(
     year: number,
     month: number,
     date: number,
-    hours: number = 0,
-    minutes: number = 0,
-    seconds: number = 0
+    hours = 0,
+    minutes = 0,
+    seconds = 0
 ): Date {
     if (month < 0 || month > 11) {
         throw Error(
@@ -64,9 +61,7 @@ export function createDate(
     return result;
 }
 
-/**
- * Gets the number of days in the month of the given date.
- */
+/** Gets the number of days in the month of the given date. */
 export function getNumDaysInMonth(date: Date): number {
     const lastDateOfMonth = createDateWithOverflow(
         date.getFullYear(),
@@ -77,16 +72,14 @@ export function getNumDaysInMonth(date: Date): number {
     return lastDateOfMonth.getDate();
 }
 
-/**
- * Creates a date but allows the month and date to overflow.
- */
+/** Creates a date but allows the month and date to overflow. */
 function createDateWithOverflow(
     year: number,
     month: number,
     date: number,
-    hours: number = 0,
-    minutes: number = 0,
-    seconds: number = 0
+    hours = 0,
+    minutes = 0,
+    seconds = 0
 ): Date {
     const result = new Date(year, month, date, hours, minutes, seconds);
 
@@ -277,9 +270,7 @@ export function parseIntlFormat(
     }
 }
 
-/**
- * Replaces the digits of the numbering system with the Latin ones, e.g. `٢٠٢٦` with `2026`.
- */
+/** Replaces the digits of the numbering system with the Latin ones, e.g. `٢٠٢٦` with `2026`. */
 function toLatinDigits(
     text: string,
     locale: string,
@@ -303,4 +294,30 @@ function toLatinDigits(
         const digit = digits.indexOf(char);
         return digit < 0 ? char : String(digit);
     }).join('');
+}
+
+/** The week info of Intl.Locale: the browsers have it, the ES2022 lib of TypeScript does not */
+type LocaleWithWeekInfo = Intl.Locale & { getWeekInfo(): { firstDay: number } };
+
+/**
+ * The first day of the week of the locale, from the week info of Intl: 0 is Sunday, 6 is Saturday.
+ * Sunday for a text that is not a locale.
+ */
+export function getFirstDayOfWeek(locale: string): number {
+    try {
+        const { firstDay } = (new Intl.Locale(locale) as LocaleWithWeekInfo).getWeekInfo();
+        // Intl counts the days from 1 (Monday) to 7 (Sunday)
+        return firstDay % 7;
+    } catch {
+        return 0;
+    }
+}
+
+/** The ISO 8601 week number of the date: the week with the first Thursday of the year is the week 1 */
+export function getIsoWeek(year: number, month: number, date: number): number {
+    const thursday = new Date(Date.UTC(year, month, date));
+    // The Thursday of the week of the date, Sunday is the day 7 of the week
+    thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
+    const yearStart = Date.UTC(thursday.getUTCFullYear(), 0, 1);
+    return Math.ceil(((thursday.getTime() - yearStart) / 86_400_000 + 1) / 7);
 }

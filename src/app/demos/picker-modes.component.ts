@@ -14,7 +14,6 @@ import {
  */
 @Component({
   selector: 'app-picker-modes',
-  standalone: true,
   imports: [
     FormsModule,
     DatePipe,
@@ -25,8 +24,8 @@ import {
   ],
   template: `
     <div class="demo-container">
-      <h2>Picker Modes</h2>
-      <p class="description">Choose how your picker is displayed: popup, dialog, or inline.</p>
+      <h2 class="demo-title">🎈 Picker Modes</h2>
+      <p class="demo-description">Choose how your picker is displayed: popup, dialog, or inline.</p>
 
       <!-- Popup Mode (Default) -->
       <section class="demo-section">
@@ -105,19 +104,19 @@ import {
           </div>
           <div class="inline-result">
             <h4>Current Selection</h4>
-            @if (inlineDate()) {
+            @if (inlineDate(); as date) {
               <div class="result-content">
                 <div class="result-item">
                   <span class="label">Date:</span>
-                  <span class="value">{{ inlineDate() | date:'fullDate' }}</span>
+                  <span class="value">{{ date | date:'fullDate' }}</span>
                 </div>
                 <div class="result-item">
                   <span class="label">Time:</span>
-                  <span class="value">{{ inlineDate() | date:'longTime' }}</span>
+                  <span class="value">{{ date | date:'longTime' }}</span>
                 </div>
                 <div class="result-item full">
                   <span class="label">ISO:</span>
-                  <span class="value">{{ inlineDate().toISOString() }}</span>
+                  <span class="value">{{ date.toISOString() }}</span>
                 </div>
               </div>
             } @else {
@@ -214,18 +213,6 @@ import {
       padding: 2rem;
       max-width: 1000px;
       margin: 0 auto;
-    }
-
-    h2 {
-      color: #1976d2;
-      margin-bottom: 0.5rem;
-      font-size: 2rem;
-    }
-
-    .description {
-      color: #666;
-      margin-bottom: 2rem;
-      font-size: 1rem;
     }
 
     .demo-section {

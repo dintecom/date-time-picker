@@ -1,13 +1,21 @@
-/**
- * calendar.component
- */
-
-import { AfterContentInit, AfterViewChecked, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Input, OnDestroy, OnInit, afterNextRender, inject, input, output, Injector } from '@angular/core';
-import {OwlDateTimeIntl} from './date-time-picker-intl.service';
-import {DateTimeAdapter} from './adapter/date-time-adapter.class';
-import {OWL_DATE_TIME_FORMATS, OwlDateTimeFormats} from './adapter/date-time-format.class';
-import {DateView, DateViewType, SelectMode} from './date-time.class';
-import {Subscription} from 'rxjs';
+import {
+    booleanAttribute,
+    Component,
+    computed,
+    ElementRef,
+    Injector,
+    afterNextRender,
+    inject,
+    input,
+    linkedSignal,
+    model,
+    output
+} from '@angular/core';
+import { OwlDateTimeIntl } from './date-time-picker-intl.service';
+import { injectDateTimeAdapter } from './adapter/date-time-adapter.class';
+import { injectDateTimeFormats } from './adapter/date-time-format.class';
+import { dateInput, DateView, DateViewType, firstDayOfWeekInput, SelectMode } from './date-time.class';
+import { OWL_DATE_TIME_OPTIONS } from './options';
 import { CdkMonitorFocus } from '@angular/cdk/a11y';
 import { OwlMonthViewComponent } from './calendar-month-view.component';
 import { OwlYearViewComponent } from './calendar-year-view.component';
@@ -17,226 +25,64 @@ import { OwlMultiYearViewComponent } from './calendar-multi-year-view.component'
     selector: 'owl-date-time-calendar',
     exportAs: 'owlDateTimeCalendar',
     templateUrl: './calendar.component.html',
-    styleUrls: ['./calendar.component.scss'],
     host: {
-        '[class.owl-dt-calendar]': 'owlDTCalendarClass'
+        class: 'owl-dt-calendar'
     },
-    preserveWhitespaces: false,
-    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CdkMonitorFocus, OwlMonthViewComponent, OwlYearViewComponent, OwlMultiYearViewComponent]
 })
-export class OwlCalendarComponent<T>
-    implements OnInit, AfterContentInit, AfterViewChecked, OnDestroy {
-    private elmRef = inject(ElementRef);
-    private pickerIntl = inject(OwlDateTimeIntl);
-    private injector = inject(Injector);
-    private cdRef = inject(ChangeDetectorRef);
-    private dateTimeAdapter = inject<DateTimeAdapter<T>>(DateTimeAdapter, { optional: true })!;
-    private dateTimeFormats = inject<OwlDateTimeFormats>(OWL_DATE_TIME_FORMATS, { optional: true })!;
+export class OwlCalendarComponent<T> {
+    private readonly elmRef = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly pickerIntl = inject(OwlDateTimeIntl);
+    private readonly injector = inject(Injector);
+    private readonly options = inject(OWL_DATE_TIME_OPTIONS);
+    private readonly dateTimeAdapter = injectDateTimeAdapter<T>();
+    private readonly toDate = dateInput(this.dateTimeAdapter);
+    private readonly dateTimeFormats = injectDateTimeFormats();
 
+    protected readonly DateView = DateView;
 
-    DateView = DateView;
+    /** The minimum selectable date, its time is dropped. */
+    readonly minDate = input<T | null, unknown>(null, { transform: value => this.toDay(value) });
 
-    @Input()
-    get minDate(): T | null {
-        return this._minDate;
-    }
+    /** The maximum selectable date, its time is dropped. */
+    readonly maxDate = input<T | null, unknown>(null, { transform: value => this.toDay(value) });
 
-    set minDate(value: T | null) {
-        value = this.dateTimeAdapter.deserialize(value);
-        value = this.getValidDate(value);
+    /** The date the calendar shows and the active cell is on */
+    readonly pickerMoment = model<T | null>(null);
 
-        this._minDate = value
-            ? this.dateTimeAdapter.createDate(
-                this.dateTimeAdapter.getYear(value),
-                this.dateTimeAdapter.getMonth(value),
-                this.dateTimeAdapter.getDate(value)
-            )
-            : null;
-    }
+    /** The currently selected date. */
+    readonly selected = input<T | null, unknown>(null, { transform: this.toDate });
 
-    @Input()
-    get maxDate(): T | null {
-        return this._maxDate;
-    }
+    /** The selected dates in the range modes */
+    readonly selecteds = input<(T | null)[], unknown[] | null | undefined>([], {
+        transform: values => (values ?? []).map(value => this.toDate(value))
+    });
 
-    set maxDate(value: T | null) {
-        value = this.dateTimeAdapter.deserialize(value);
-        value = this.getValidDate(value);
+    /** Date filter for the month and year view */
+    readonly dateFilter = input<((date: T) => boolean) | null | undefined>(null);
 
-        this._maxDate = value
-            ? this.dateTimeAdapter.createDate(
-                this.dateTimeAdapter.getYear(value),
-                this.dateTimeAdapter.getMonth(value),
-                this.dateTimeAdapter.getDate(value)
-            )
-            : null;
-    }
+    /** The first day of week: 0 is Sunday, 6 is Saturday, null takes it from the locale. Global option. */
+    readonly firstDayOfWeek = input<number | null, unknown>(this.options.firstDayOfWeek, {
+        transform: firstDayOfWeekInput
+    });
 
-    @Input()
-    get pickerMoment() {
-        return this._pickerMoment;
-    }
+    /** The select mode of the picker */
+    readonly selectMode = input<SelectMode>('single');
 
-    set pickerMoment(value: T) {
-        value = this.dateTimeAdapter.deserialize(value);
-        this._pickerMoment =
-            this.getValidDate(value) || this.dateTimeAdapter.now();
-    }
-
-    @Input()
-    get selected(): T | null {
-        return this._selected;
-    }
-
-    set selected(value: T | null) {
-        value = this.dateTimeAdapter.deserialize(value);
-        this._selected = this.getValidDate(value);
-    }
-
-    @Input()
-    get selecteds(): T[] {
-        return this._selecteds;
-    }
-
-    set selecteds(values: T[]) {
-        this._selecteds = values.map(v => {
-            v = this.dateTimeAdapter.deserialize(v);
-            return this.getValidDate(v);
-        });
-    }
-
-    get periodButtonText(): string {
-        return this.isMonthView
-            ? this.dateTimeAdapter.format(
-                this.pickerMoment,
-                this.dateTimeFormats.monthYearLabel
-            )
-            : this.dateTimeAdapter.getYearName(this.pickerMoment);
-    }
-
-    get periodButtonLabel(): string {
-        return this.isMonthView
-            ? this.pickerIntl.switchToMultiYearViewLabel
-            : this.pickerIntl.switchToMonthViewLabel;
-    }
-
-    get prevButtonLabel(): string {
-        if (this._currentView === DateView.MONTH) {
-            return this.pickerIntl.prevMonthLabel;
-        } else if (this._currentView === DateView.YEAR) {
-            return this.pickerIntl.prevYearLabel;
-        } else {
-            return null;
-        }
-    }
-
-    get nextButtonLabel(): string {
-        if (this._currentView === DateView.MONTH) {
-            return this.pickerIntl.nextMonthLabel;
-        } else if (this._currentView === DateView.YEAR) {
-            return this.pickerIntl.nextYearLabel;
-        } else {
-            return null;
-        }
-    }
-
-    get currentView(): DateViewType {
-        return this._currentView;
-    }
-
-    set currentView(view: DateViewType) {
-        this._currentView = view;
-        this.moveFocusOnNextTick = true;
-    }
-
-    get isInSingleMode(): boolean {
-        return this.selectMode() === 'single';
-    }
-
-    get isInRangeMode(): boolean {
-        const selectMode = this.selectMode();
-        return (
-            selectMode === 'range' ||
-            selectMode === 'rangeFrom' ||
-            selectMode === 'rangeTo'
-        );
-    }
-
-    get showControlArrows(): boolean {
-        return this._currentView !== DateView.MULTI_YEARS;
-    }
-
-    get isMonthView() {
-        return this._currentView === DateView.MONTH;
-    }
-
-    /**
-     * Bind class 'owl-dt-calendar' to host
-     * */
-    get owlDTCalendarClass(): boolean {
-        return true;
-    }
-
-    constructor() {
-        this.intlChangesSub = this.pickerIntl.changes.subscribe(() => {
-            this.cdRef.markForCheck();
-        });
-    }
-
-    /**
-     * Date filter for the month and year view
-     * */
-    readonly dateFilter = input<(date: T) => boolean>(undefined);
-
-    /**
-     * Set the first day of week
-     */
-    readonly firstDayOfWeek = input<number>(undefined);
-
-    /** The minimum selectable date. */
-    private _minDate: T | null;
-
-    /** The maximum selectable date. */
-    private _maxDate: T | null;
-
-    /** The current picker moment */
-    private _pickerMoment: T;
-
-    readonly selectMode = input<SelectMode>(undefined);
-
-    /** The currently selected moment. */
-    private _selected: T | null;
-
-    private _selecteds: T[] = [];
-
-    /**
-     * The view that the calendar should start in.
-     */
+    /** The view that the calendar should start in. */
     readonly startView = input<DateViewType>(DateView.MONTH);
 
-    /**
-     * Whether to should only the year and multi-year views.
-     */
-    readonly yearOnly = input(false);
+    /** Whether to show only the year and multi-year views. */
+    readonly yearOnly = input(false, { transform: booleanAttribute });
 
-    /**
-     * Whether to show calendar weeks in the calendar
-     * */
-    readonly showCalendarWeeks = input(false);
+    /** Whether to show calendar weeks in the calendar. Global option. */
+    readonly showCalendarWeeks = input(this.options.showCalendarWeeks, { transform: booleanAttribute });
 
-    /**
-     * Whether to should only the multi-year view.
-     */
-    readonly multiyearOnly = input(false);
+    /** Whether to show only the multi-year view. */
+    readonly multiyearOnly = input(false, { transform: booleanAttribute });
 
-    /**
-     * Whether to hide dates in other months at the start or end of the current month.
-     * */
-    readonly hideOtherMonths = input<boolean>(undefined);
-
-    /** Emits when the currently picker moment changes. */
-    readonly pickerMomentChange = output<T>();
+    /** Whether to hide dates in other months at the start or end of the current month. Global option. */
+    readonly hideOtherMonths = input(this.options.hideOtherMonths, { transform: booleanAttribute });
 
     /** Emits when the selected date changes. */
     readonly dateClicked = output<T>();
@@ -247,224 +93,186 @@ export class OwlCalendarComponent<T>
     /** Emits when any date is selected. */
     readonly userSelection = output<void>();
 
-    /**
-     * Emits the selected year. This doesn't imply a change on the selected date
-     * */
+    /** Emits the selected year. This doesn't imply a change on the selected date */
     readonly yearSelected = output<T>();
 
-    /**
-     * Emits the selected month. This doesn't imply a change on the selected date
-     * */
+    /** Emits the selected month. This doesn't imply a change on the selected date */
     readonly monthSelected = output<T>();
 
-    private _currentView: DateViewType;
-
-    private intlChangesSub = Subscription.EMPTY;
-
     /**
-     * Used for scheduling that focus should be moved to the active cell on the next tick.
-     * We need to schedule it, rather than do it immediately, because we have to wait
-     * for Angular to re-evaluate the view children.
+     * The view the calendar opens in: the start view, among the views that yearOnly and multiyearOnly allow.
+     * yearOnly opens in the year view unless the start view is the multi-year one, multiyearOnly in the multi-year view.
      */
-    private moveFocusOnNextTick = false;
-
-    /**
-     * Date filter for the month and year view
-     */
-    public dateFilterForViews = (date: T) => {
-        const dateFilter = this.dateFilter();
-        return (
-            !!date &&
-            (!dateFilter || dateFilter(date)) &&
-            (!this.minDate ||
-                this.dateTimeAdapter.compare(date, this.minDate) >= 0) &&
-            (!this.maxDate ||
-                this.dateTimeAdapter.compare(date, this.maxDate) <= 0)
-        );
-    };
-
-    public ngOnInit() {
-    }
-
-    public ngAfterContentInit(): void {
-        this._currentView = this.startView();
-    }
-
-    public ngAfterViewChecked() {
-        if (this.moveFocusOnNextTick) {
-            this.moveFocusOnNextTick = false;
-            this.focusActiveCell();
+    readonly firstView = computed<DateViewType>(() => {
+        const startView = this.startView();
+        if (this.multiyearOnly()) {
+            return DateView.MULTI_YEARS;
         }
+        if (this.yearOnly() && startView === DateView.MONTH) {
+            return DateView.YEAR;
+        }
+        return startView;
+    });
+
+    /** The current view, the first view until the user changes it */
+    readonly currentView = linkedSignal<DateViewType>(() => this.firstView());
+
+    /** The picker moment as a valid date: today when there is none */
+    readonly moment = computed(() => this.toDate(this.pickerMoment()) ?? this.dateTimeAdapter.now());
+
+    readonly isMonthView = computed(() => this.currentView() === DateView.MONTH);
+
+    readonly showControlArrows = computed(() => this.currentView() !== DateView.MULTI_YEARS);
+
+    get periodButtonText(): string {
+        return this.isMonthView()
+            ? this.dateTimeAdapter.format(this.moment(), this.dateTimeFormats.monthYearLabel)
+            : this.dateTimeAdapter.getYearName(this.moment());
     }
 
-    public ngOnDestroy(): void {
-        this.intlChangesSub.unsubscribe();
+    readonly periodButtonLabel = computed(() =>
+        this.isMonthView()
+            ? this.pickerIntl.labels().switchToMultiYearViewLabel
+            : this.pickerIntl.labels().switchToMonthViewLabel
+    );
+
+    readonly prevButtonLabel = computed(() => {
+        switch (this.currentView()) {
+            case DateView.MONTH:
+                return this.pickerIntl.labels().prevMonthLabel;
+            case DateView.YEAR:
+                return this.pickerIntl.labels().prevYearLabel;
+            default:
+                return null;
+        }
+    });
+
+    readonly nextButtonLabel = computed(() => {
+        switch (this.currentView()) {
+            case DateView.MONTH:
+                return this.pickerIntl.labels().nextMonthLabel;
+            case DateView.YEAR:
+                return this.pickerIntl.labels().nextYearLabel;
+            default:
+                return null;
+        }
+    });
+
+    /** Whether the previous period button is enabled: the period is not the one of the min date */
+    protected readonly prevButtonEnabled = computed(() => {
+        const minDate = this.minDate();
+        return !minDate || !this.isSameView(this.moment(), minDate);
+    });
+
+    /** Whether the next period button is enabled: the period is not the one of the max date */
+    protected readonly nextButtonEnabled = computed(() => {
+        const maxDate = this.maxDate();
+        return !maxDate || !this.isSameView(this.moment(), maxDate);
+    });
+
+    /** Switch to the given view and move the focus to its active cell */
+    setView(view: DateViewType): void {
+        this.currentView.set(view);
+        // After the next render, when the new view is there. Not in ngAfterViewChecked:
+        // a signal refreshes the calendar alone, without the hooks of its OnPush parent.
+        this.focusActiveCell();
     }
 
-    /**
-     * Toggle between month view and year view
-     */
-    public toggleViews(): void {
-        let nextView = null;
-        if (this._currentView === DateView.MONTH) {
+    toggleViews(): void {
+        const view = this.currentView();
+        let nextView: DateViewType;
+        if (view === DateView.MONTH) {
             nextView = DateView.MULTI_YEARS;
+        } else if (this.multiyearOnly()) {
+            nextView = DateView.MULTI_YEARS;
+        } else if (this.yearOnly()) {
+            nextView = view === DateView.YEAR ? DateView.MULTI_YEARS : DateView.YEAR;
         } else {
-            if (this.multiyearOnly()) {
-                nextView = DateView.MULTI_YEARS;
-            } else if (this.yearOnly()) {
-                nextView = this._currentView === DateView.YEAR ? DateView.MULTI_YEARS : DateView.YEAR;
-            } else {
-                nextView = DateView.MONTH;
-            }
+            nextView = DateView.MONTH;
         }
-        this.currentView = nextView;
+        this.setView(nextView);
     }
 
-    /**
-     * Handles user clicks on the previous button.
-     * */
-    public previousClicked(): void {
-        this.pickerMoment = this.isMonthView
-            ? this.dateTimeAdapter.addCalendarMonths(this.pickerMoment, -1)
-            : this.dateTimeAdapter.addCalendarYears(this.pickerMoment, -1);
-
-        this.pickerMomentChange.emit(this.pickerMoment);
+    previousClicked(): void {
+        this.pickerMoment.set(this.isMonthView()
+            ? this.dateTimeAdapter.addCalendarMonths(this.moment(), -1)
+            : this.dateTimeAdapter.addCalendarYears(this.moment(), -1));
     }
 
-    /**
-     * Handles user clicks on the next button.
-     * */
-    public nextClicked(): void {
-        this.pickerMoment = this.isMonthView
-            ? this.dateTimeAdapter.addCalendarMonths(this.pickerMoment, 1)
-            : this.dateTimeAdapter.addCalendarYears(this.pickerMoment, 1);
-
-        this.pickerMomentChange.emit(this.pickerMoment);
+    nextClicked(): void {
+        this.pickerMoment.set(this.isMonthView()
+            ? this.dateTimeAdapter.addCalendarMonths(this.moment(), 1)
+            : this.dateTimeAdapter.addCalendarYears(this.moment(), 1));
     }
 
-    public dateSelected(date: T): void {
-        if (!this.dateFilterForViews(date)) {
-            return;
-        }
-
-        this.dateClicked.emit(date);
-        this.selectedChange.emit(date);
-
-        /*if ((this.isInSingleMode && !this.dateTimeAdapter.isSameDay(date, this.selected)) ||
-            this.isInRangeMode) {
+    dateSelected(date: T): void {
+        if (this.isDateSelectable(date)) {
+            this.dateClicked.emit(date);
             this.selectedChange.emit(date);
-        }*/
+        }
     }
 
-    /**
-     * Change the pickerMoment value and switch to a specific view
-     */
-    public goToDateInView(
-        date: T,
-        view: DateViewType
-    ): void {
+    /** Change the pickerMoment value and switch to a specific view */
+    goToDateInView(date: T, view: DateViewType): void {
         this.handlePickerMomentChange(date);
         const multiyearOnly = this.multiyearOnly();
         const yearOnly = this.yearOnly();
         if ((!yearOnly && !multiyearOnly) ||
             (multiyearOnly && (view !== DateView.MONTH && view !== DateView.YEAR)) ||
             (yearOnly && view !== DateView.MONTH)) {
-            this.currentView = view;
+            this.setView(view);
         } else {
             this.dateSelected(date);
         }
-        return;
     }
 
-    /**
-     * Change the pickerMoment value
-     */
-    public handlePickerMomentChange(date: T): void {
-        this.pickerMoment = this.dateTimeAdapter.clampDate(
-            date,
-            this.minDate,
-            this.maxDate
+    handlePickerMomentChange(date: T): void {
+        this.pickerMoment.set(this.dateTimeAdapter.clampDate(date, this.minDate(), this.maxDate()));
+    }
+
+    /** Moves the focus to the active cell after the next render: the cell of a new view is not there yet */
+    focusActiveCell(): void {
+        afterNextRender(
+            () => this.elmRef.nativeElement.querySelector<HTMLElement>('.owl-dt-calendar-cell-active')?.focus(),
+            { injector: this.injector }
         );
-        this.pickerMomentChange.emit(this.pickerMoment);
-        return;
     }
 
-    public userSelected(): void {
-        // TODO: The 'emit' function requires a mandatory void argument
-        this.userSelection.emit();
-    }
-
-    /**
-     * Whether the previous period button is enabled.
-     */
-    public prevButtonEnabled(): boolean {
+    /** Whether the date passes the filter and is between the min and the max dates */
+    private isDateSelectable(date: T): boolean {
+        const dateFilter = this.dateFilter();
+        const minDate = this.minDate();
+        const maxDate = this.maxDate();
         return (
-            !this.minDate || !this.isSameView(this.pickerMoment, this.minDate)
+            !!date &&
+            (!dateFilter || dateFilter(date)) &&
+            (!minDate || this.dateTimeAdapter.compare(date, minDate) >= 0) &&
+            (!maxDate || this.dateTimeAdapter.compare(date, maxDate) <= 0)
         );
     }
 
-    /**
-     * Whether the next period button is enabled.
-     */
-    public nextButtonEnabled(): boolean {
-        return (
-            !this.maxDate || !this.isSameView(this.pickerMoment, this.maxDate)
-        );
-    }
-
-    /**
-     * Focus to the host element
-     * */
-    public focusActiveCell() {
-        afterNextRender(() => {
-            const activeCell = this.elmRef.nativeElement
-                .querySelector('.owl-dt-calendar-cell-active');
-            if (activeCell) {
-                activeCell.focus();
-            }
-        }, { injector: this.injector });
-    }
-
-    public selectYearInMultiYearView(normalizedYear: T): void {
-        this.yearSelected.emit(normalizedYear);
-    }
-
-    public selectMonthInYearView(normalizedMonth: T): void {
-        this.monthSelected.emit(normalizedMonth);
-    }
-
-    /**
-     * Whether the two dates represent the same view in the current view mode (month or year).
-     */
+    /** Whether the two dates are in the same period of the current view: a month of the month view, a year of the year view */
     private isSameView(date1: T, date2: T): boolean {
-        if (this._currentView === DateView.MONTH) {
-            return !!(
-                date1 &&
-                date2 &&
-                this.dateTimeAdapter.getYear(date1) ===
-                this.dateTimeAdapter.getYear(date2) &&
-                this.dateTimeAdapter.getMonth(date1) ===
-                this.dateTimeAdapter.getMonth(date2)
-            );
-        } else if (this._currentView === DateView.YEAR) {
-            return !!(
-                date1 &&
-                date2 &&
-                this.dateTimeAdapter.getYear(date1) ===
-                this.dateTimeAdapter.getYear(date2)
-            );
-        } else {
-            return false;
+        const adapter = this.dateTimeAdapter;
+        switch (this.currentView()) {
+            case DateView.MONTH:
+                return adapter.getYear(date1) === adapter.getYear(date2) && adapter.getMonth(date1) === adapter.getMonth(date2);
+            case DateView.YEAR:
+                return adapter.getYear(date1) === adapter.getYear(date2);
+            default:
+                return false;
         }
     }
 
-    /**
-     * Get a valid date object
-     */
-    private getValidDate(obj: any): T | null {
-        return this.dateTimeAdapter.isDateInstance(obj) &&
-        this.dateTimeAdapter.isValid(obj)
-            ? obj
+    /** A valid date without its time */
+    private toDay(value: unknown): T | null {
+        const date = this.toDate(value);
+        return date
+            ? this.dateTimeAdapter.createDate(
+                this.dateTimeAdapter.getYear(date),
+                this.dateTimeAdapter.getMonth(date),
+                this.dateTimeAdapter.getDate(date)
+            )
             : null;
     }
 }

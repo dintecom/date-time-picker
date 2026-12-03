@@ -120,7 +120,7 @@ Advanced features and restrictions:
 - **Date Filters** - Custom filtering (weekends/weekdays)
 - **Time Step Intervals** - Custom hour/minute/second steps
 - **First Day of Week** - Configure week start day
-- **Hide Other Months** - Show only current month
+- **Hide Other Months** - Leave empty the days of the adjacent months in the month view
 - **Start View** - Open in specific view (month/year)
 - **Year Only Mode** - Select year and month only
 
@@ -171,6 +171,7 @@ Monitor picker events in real-time:
 **Available Events:**
 - `(beforePickerOpen)` - Before picker opens
 - `(afterPickerOpen)` - After picker opens
+- `(beforePickerClose)` - Before picker closes
 - `(afterPickerClosed)` - After picker closes
 - `(yearSelected)` - Year clicked in multi-year view
 - `(monthSelected)` - Month clicked in year view
@@ -182,6 +183,7 @@ Monitor picker events in real-time:
   #dt1
   (beforePickerOpen)="onBeforeOpen()"
   (afterPickerOpen)="onAfterOpen()"
+  (beforePickerClose)="onBeforeClose()"
   (afterPickerClosed)="onAfterClosed($event)"
   (yearSelected)="onYearSelected($event)"
   (monthSelected)="onMonthSelected($event)"
@@ -243,15 +245,13 @@ Global configuration and customization:
 ```typescript
 import {
   provideOwlDateTime,
-  provideOwlNativeDateTime,
-  provideOwlDateTimeOptions
+  provideOwlNativeDateTime
 } from '@dintecom/ngx-datetime-picker';
 
 bootstrapApplication(AppComponent, {
   providers: [
-    provideOwlDateTime(),
     provideOwlNativeDateTime(),
-    provideOwlDateTimeOptions({
+    provideOwlDateTime({
       multiYear: {
         yearsPerRow: 3,  // 3 years per row
         yearRows: 5      // 5 rows total = 15 years
@@ -285,25 +285,22 @@ Scroll strategies, backdrop styling, and panel customization:
 
 **Scroll Strategy Configuration:**
 ```typescript
-import { OWL_DIALOG_SCROLL_STRATEGY_PROVIDER } from '@dintecom/ngx-datetime-picker';
-import { Overlay, ScrollStrategy } from '@angular/cdk/overlay';
+import { inject } from '@angular/core';
+import { Overlay } from '@angular/cdk/overlay';
+import { provideOwlDateTime, provideOwlNativeDateTime } from '@dintecom/ngx-datetime-picker';
 
-// Custom scroll strategy factory
-export function scrollStrategyFactory(overlay: Overlay): () => ScrollStrategy {
-  return () => overlay.scrollStrategies.close(); // Close on scroll
-}
-
+// Custom scroll strategy of the popups: a factory, inject() works in it
 bootstrapApplication(AppComponent, {
   providers: [
-    provideOwlDateTime(),
     provideOwlNativeDateTime(),
-    {
-      provide: OWL_DIALOG_SCROLL_STRATEGY_PROVIDER,
-      useFactory: scrollStrategyFactory,
-      deps: [Overlay]
-    }
+    provideOwlDateTime({
+      scrollStrategy: () => inject(Overlay).scrollStrategies.close() // Close on scroll
+    })
   ]
 });
+
+// The dialog mode is a CDK dialog: it takes the scroll strategy
+// and the rest of its behavior from the dialog config of the project (DEFAULT_DIALOG_CONFIG)
 ```
 
 **Available Scroll Strategies:**
@@ -350,24 +347,30 @@ Multi-language support with translated UI labels and RTL languages:
 - **Configuration Guide** - Step-by-step setup instructions
 
 **Step 1: Create Custom Label Class (OwlDateTimeIntl)**
+
+The labels of `OwlDateTimeIntl` are a signal, `labels`: give the default ones with the translated ones over them.
+
 ```typescript
-import { Injectable } from '@angular/core';
-import { OwlDateTimeIntl } from '@dintecom/ngx-datetime-picker';
+import { Injectable, signal } from '@angular/core';
+import { OwlDateTimeIntl, OWL_DATE_TIME_DEFAULT_LABELS } from '@dintecom/ngx-datetime-picker';
 
 @Injectable()
 export class FrenchIntl extends OwlDateTimeIntl {
-  override cancelBtnLabel = 'Annuler';
-  override setBtnLabel = 'Valider';
-  override rangeFromLabel = 'De';
-  override rangeToLabel = 'À';
-  override hour12AMLabel = 'AM';
-  override hour12PMLabel = 'PM';
-  override prevMonthLabel = 'Mois précédent';
-  override nextMonthLabel = 'Mois suivant';
-  override prevYearLabel = 'Année précédente';
-  override nextYearLabel = 'Année suivante';
-  override switchToMonthViewLabel = 'Passer à la vue du mois';
-  override switchToMultiYearViewLabel = 'Choisir le mois et l\'année';
+  override readonly labels = signal({
+    ...OWL_DATE_TIME_DEFAULT_LABELS,
+    cancelBtnLabel: 'Annuler',
+    setBtnLabel: 'Valider',
+    rangeFromLabel: 'De',
+    rangeToLabel: 'À',
+    hour12AMLabel: 'AM',
+    hour12PMLabel: 'PM',
+    prevMonthLabel: 'Mois précédent',
+    nextMonthLabel: 'Mois suivant',
+    prevYearLabel: 'Année précédente',
+    nextYearLabel: 'Année suivante',
+    switchToMonthViewLabel: 'Passer à la vue du mois',
+    switchToMultiYearViewLabel: 'Choisir le mois et l\'année'
+  });
 }
 ```
 
@@ -378,7 +381,6 @@ import { OwlDateTimeIntl } from '@dintecom/ngx-datetime-picker';
 
 bootstrapApplication(AppComponent, {
   providers: [
-    provideOwlDateTime(),
     provideOwlNativeDateTime(),
     { provide: OwlDateTimeIntl, useClass: FrenchIntl }
   ]
@@ -404,44 +406,43 @@ registerLocaleData(localeFr, 'fr');
 // date:'full':'+0000':'fr'
 ```
 
-**Step 4: Runtime Locale Switching (IMPORTANT!)**
+**Step 4: Runtime Locale Switching**
+
+The labels are a signal: set it and the open pickers show the new labels at once.
+Give all the labels of a language (`OwlDateTimeLabels`), so that a switch back changes every one of them.
+
 ```typescript
 import { inject } from '@angular/core';
-import { DateTimeAdapter, OwlDateTimeIntl } from '@dintecom/ngx-datetime-picker';
+import {
+  DateTimeAdapter,
+  OwlDateTimeIntl,
+  OwlDateTimeLabels,
+  OWL_DATE_TIME_DEFAULT_LABELS
+} from '@dintecom/ngx-datetime-picker';
+
+const FRENCH_LABELS: OwlDateTimeLabels = {
+  cancelBtnLabel: 'Annuler',
+  setBtnLabel: 'Valider',
+  // ... all the other labels
+};
 
 export class MyComponent {
   private dateAdapter = inject(DateTimeAdapter<Date>);
   private intl = inject(OwlDateTimeIntl);
 
-  private frenchIntl = new FrenchIntl();
-  private arabicIntl = new ArabicIntl();
-
   changeLanguage(locale: string) {
-    // STEP 1: Update DateTimeAdapter locale
+    // The month and day names and the formats
     this.dateAdapter.setLocale(locale);
 
-    // STEP 2: Update OwlDateTimeIntl labels
-    const newIntl = locale === 'fr' ? this.frenchIntl : this.arabicIntl;
-    this.intl.cancelBtnLabel = newIntl.cancelBtnLabel;
-    this.intl.setBtnLabel = newIntl.setBtnLabel;
-    this.intl.rangeFromLabel = newIntl.rangeFromLabel;
-    this.intl.rangeToLabel = newIntl.rangeToLabel;
-    this.intl.hour12AMLabel = newIntl.hour12AMLabel;
-    this.intl.hour12PMLabel = newIntl.hour12PMLabel;
-    this.intl.prevMonthLabel = newIntl.prevMonthLabel;
-    this.intl.nextMonthLabel = newIntl.nextMonthLabel;
-    this.intl.prevYearLabel = newIntl.prevYearLabel;
-    this.intl.nextYearLabel = newIntl.nextYearLabel;
-    this.intl.switchToMonthViewLabel = newIntl.switchToMonthViewLabel;
-    this.intl.switchToMultiYearViewLabel = newIntl.switchToMultiYearViewLabel;
-
-    // STEP 3: Notify that labels changed
-    this.intl.changes.next();
+    // The labels
+    this.intl.labels.set(locale === 'fr' ? FRENCH_LABELS : OWL_DATE_TIME_DEFAULT_LABELS);
   }
 }
 ```
 
-**Available Label Properties:**
+A few labels change with `update`: `intl.labels.update(labels => ({ ...labels, cancelBtnLabel: 'Annuler' }))`.
+
+**Available Labels** (all of them are in `OwlDateTimeLabels`):
 - `cancelBtnLabel` - Cancel button text
 - `setBtnLabel` - Set/Confirm button text
 - `rangeFromLabel` - Range start label (shows in picker)
@@ -454,18 +455,24 @@ export class MyComponent {
 - `nextYearLabel` - Next year aria-label
 - `switchToMonthViewLabel` - Switch to month view aria-label
 - `switchToMultiYearViewLabel` - Multi-year view aria-label
+- `prevMultiYearLabel`, `nextMultiYearLabel` - Previous and next page of the multi-year view, `{count}` is the number of years
+- `upHourLabel`, `downHourLabel`, `upMinuteLabel`, `downMinuteLabel`, `upSecondLabel`, `downSecondLabel` - Timer arrows aria-labels
+- `hourInputLabel`, `minuteInputLabel`, `secondInputLabel` - Timer inputs labels for screen readers
 
 **RTL Support (Arabic Example):**
 ```typescript
 @Injectable()
 export class ArabicIntl extends OwlDateTimeIntl {
-  override cancelBtnLabel = 'إلغاء';
-  override setBtnLabel = 'تعيين';
-  override rangeFromLabel = 'من';
-  override rangeToLabel = 'إلى';
-  override hour12AMLabel = 'ص';
-  override hour12PMLabel = 'م';
-  // ... other labels
+  override readonly labels = signal({
+    ...OWL_DATE_TIME_DEFAULT_LABELS,
+    cancelBtnLabel: 'إلغاء',
+    setBtnLabel: 'تعيين',
+    rangeFromLabel: 'من',
+    rangeToLabel: 'إلى',
+    hour12AMLabel: 'ص',
+    hour12PMLabel: 'م',
+    // ... other labels
+  });
 }
 ```
 
@@ -514,7 +521,6 @@ import { provideOwlNativeDateTime } from '@dintecom/ngx-datetime-picker';
 
 bootstrapApplication(AppComponent, {
   providers: [
-    provideOwlDateTime(),
     provideOwlNativeDateTime()
   ]
 });
@@ -526,7 +532,6 @@ import { provideOwlUnixTimestampDateTime } from '@dintecom/ngx-datetime-picker';
 
 bootstrapApplication(AppComponent, {
   providers: [
-    provideOwlDateTime(),
     provideOwlUnixTimestampDateTime() // Instead of provideOwlNativeDateTime()
   ]
 });
@@ -535,31 +540,28 @@ bootstrapApplication(AppComponent, {
 **Custom Format Configuration:**
 ```typescript
 import {
-  provideOwlNativeDateTimeWithFormats,
-  OwlDateTimeFormats
+  provideOwlNativeDateTime,
+  OwlNativeDateTimeFormats
 } from '@dintecom/ngx-datetime-picker';
 
-const customFormats: OwlDateTimeFormats = {
-  parseInput: 'DD/MM/YYYY HH:mm',
-  fullPickerInput: 'DD/MM/YYYY HH:mm:ss',
-  datePickerInput: 'DD/MM/YYYY',
-  timePickerInput: 'HH:mm:ss',
-  monthYearLabel: 'MMM YYYY',
-  dateA11yLabel: 'LL',
-  monthYearA11yLabel: 'MMMM YYYY'
+// Only the formats to change, the others are the default ones of the adapter
+const customFormats: Partial<OwlNativeDateTimeFormats> = {
+  fullPickerInput: { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' },
+  datePickerInput: { year: 'numeric', month: 'short', day: 'numeric' }
 };
 
 bootstrapApplication(AppComponent, {
   providers: [
-    provideOwlDateTime(),
-    provideOwlNativeDateTimeWithFormats(customFormats)
+    provideOwlNativeDateTime(customFormats)
   ]
 });
 ```
 
-**Format Tokens:**
-- Date: `d`, `dd`, `E`, `EEEE`, `M`, `MM`, `MMM`, `MMMM`, `y`, `yy`
-- Time: `H`, `HH`, `h`, `hh`, `m`, `mm`, `s`, `ss`, `a`
+**Format Options:**
+
+A format of the pre-made adapters is an `Intl.DateTimeFormatOptions` object, the locale puts its parts in order:
+- Date: `year`, `month`, `day`, `weekday`: `'numeric'`, `'2-digit'`, and `'short'` or `'long'` for the names
+- Time: `hour`, `minute`, `second`: `'numeric'` or `'2-digit'`; `hour12` and `hourCycle` for the clock
 
 ---
 
@@ -572,13 +574,13 @@ bootstrapApplication(AppComponent, {
 | `pickerType` | `'calendar' \| 'timer' \| 'both'` | `'both'` | Type of picker |
 | `pickerMode` | `'popup' \| 'dialog'` | `'popup'` | Display mode |
 | `selectMode` | `'single' \| 'range' \| 'rangeFrom' \| 'rangeTo'` | `'single'` | Selection mode |
-| `startView` | `DateView` | `DateView.MONTH` | Initial view |
+| `startView` | `'month' | 'year' | 'multi-years'` | `'month'` | Initial view, `DateView` has the constants |
 | `showSecondsTimer` | `boolean` | `false` | Show seconds |
 | `hour12Timer` | `boolean` | `false` | 12-hour format |
 | `stepHour` | `number` | `1` | Hour step interval |
 | `stepMinute` | `number` | `1` | Minute step interval |
 | `stepSecond` | `number` | `1` | Second step interval |
-| `firstDayOfWeek` | `number` | `0` | First day (0-6) |
+| `firstDayOfWeek` | `number | null` | `null` | First day (0-6), `null` takes it from the locale |
 | `hideOtherMonths` | `boolean` | `false` | Hide other months |
 | `showCalendarWeeks` | `boolean` | `false` | Show week numbers |
 | `yearOnly` | `boolean` | `false` | Year selection only |
@@ -595,7 +597,8 @@ bootstrapApplication(AppComponent, {
 |-------|------|-------------|
 | `beforePickerOpen` | `void` | Before picker opens |
 | `afterPickerOpen` | `void` | After picker opens |
-| `afterPickerClosed` | `any` | After picker closes |
+| `beforePickerClose` | `void` | Before picker closes, its leave animation starts |
+| `afterPickerClosed` | `Date | Date[] | null` | After picker closes, with the selected value |
 | `yearSelected` | `Date` | Year selected |
 | `monthSelected` | `Date` | Month selected |
 | `dateSelected` | `Date` | Date selected |
@@ -607,41 +610,27 @@ bootstrapApplication(AppComponent, {
 ### Main Providers
 
 ```typescript
-// Core functionality
-provideOwlDateTime()
-
 // Native Date adapter
 provideOwlNativeDateTime()
 
 // Unix timestamp adapter
 provideOwlUnixTimestampDateTime()
 
-// Custom options
-provideOwlDateTimeOptions({
+// Custom options: in the application config, in a route or in a component
+provideOwlDateTime({
   multiYear: {
     yearsPerRow: 3,
     yearRows: 5
   }
 })
-
-// Dialog service (included in provideOwlDateTime)
-provideOwlDialog()
 ```
 
 ### With Custom Formats
 
 ```typescript
-const customFormats: OwlDateTimeFormats = {
-  parseInput: 'DD/MM/YYYY HH:mm',
-  fullPickerInput: 'DD/MM/YYYY HH:mm:ss',
-  datePickerInput: 'DD/MM/YYYY',
-  timePickerInput: 'HH:mm:ss',
-  monthYearLabel: 'MMM YYYY',
-  dateA11yLabel: 'LL',
-  monthYearA11yLabel: 'MMMM YYYY',
-};
-
-provideOwlNativeDateTimeWithFormats(customFormats)
+provideOwlNativeDateTime({
+  datePickerInput: { year: 'numeric', month: '2-digit', day: '2-digit' }
+})
 ```
 
 ---
@@ -711,7 +700,7 @@ weekdaysOnly = (d: Date) => d.getDay() >= 1 && d.getDay() <= 5;
 
 ### Date Format Issues
 - Import `DatePipe` for template formatting
-- Configure custom formats via `provideOwlNativeDateTimeWithFormats()`
+- Configure custom formats via `provideOwlNativeDateTime(formats)`
 
 ### Styling Issues
 - Use `[backdropClass]` and `[panelClass]` for custom styling

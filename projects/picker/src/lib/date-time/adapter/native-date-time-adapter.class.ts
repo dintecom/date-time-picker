@@ -1,281 +1,185 @@
-/**
- * native-date-time-adapter.class
- */
-
-import { Injectable, inject } from '@angular/core';
-import { Platform } from '@angular/cdk/platform';
-import {
-    DateTimeAdapter,
-    OWL_DATE_TIME_LOCALE
-} from './date-time-adapter.class';
+import { inject, Injectable } from '@angular/core';
+import { DateTimeAdapter, OWL_DATE_TIME_LOCALE } from './date-time-adapter.class';
 import { range } from '../../utils/array.utils';
-import {
-    createDate,
-    getNumDaysInMonth,
-    parseIntlFormat
-} from '../../utils/date.utils';
-import {
-    DEFAULT_DATE_NAMES,
-    DEFAULT_DAY_OF_WEEK_NAMES,
-    DEFAULT_MONTH_NAMES,
-    SUPPORTS_INTL_API
-} from '../../utils/constants';
+import { createDate, getNumDaysInMonth, parseIntlFormat } from '../../utils/date.utils';
 
 /**
  * Matches strings that have the form of a valid RFC 3339 string
  * (https://tools.ietf.org/html/rfc3339). Note that the string may not actually be a valid date
  * because the regex will match strings an with out of bounds month, date, etc.
  */
-const ISO_8601_REGEX = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|(?:[+\-]\d{2}:\d{2}))?)?$/;
+const ISO_8601_REGEX = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|(?:[+-]\d{2}:\d{2}))?)?$/;
 
+const MILLISECONDS_IN_MINUTE = 60_000;
+const MILLISECONDS_IN_DAY = 86_400_000;
+
+/** The adapter of the native JavaScript `Date` */
 @Injectable()
 export class NativeDateTimeAdapter extends DateTimeAdapter<Date> {
- 	private owlDateTimeLocale = inject(OWL_DATE_TIME_LOCALE, { optional: true })!;
-
- 	public firstMonthOfTheYear: number = 0;
- 	public firstDayOfTheWeek: number = 0;
-    
-    /** Whether to clamp the date between 1 and 9999 to avoid IE and Edge errors. */
-    private readonly _clampDate: boolean;
-
     /**
-     * Whether to use `timeZone: 'utc'` with `Intl.DateTimeFormat` when formatting dates.
-     * Without this `Intl.DateTimeFormat` sometimes chooses the wrong timeZone, which can throw off
-     * the result. (e.g. in the en-US locale `new Date(1800, 7, 14).toLocaleDateString()`
-     * will produce `'8/13/1800'`.
+     * The formatters of the current locale by their format.
+     * Creating a formatter is costly, and a month view formats the labels of 42 days with the same one.
      */
-    useUtcForDisplay: boolean;
+    private formatters = new WeakMap<Intl.DateTimeFormatOptions, Intl.DateTimeFormat>();
 
     constructor() {
-        const platform = inject(Platform);
-
         super();
-        const owlDateTimeLocale = this.owlDateTimeLocale;
-
-        super.setLocale(owlDateTimeLocale);
-
-        // IE does its own time zone correction, so we disable this on IE.
-        this.useUtcForDisplay = !platform.TRIDENT;
-        this._clampDate = platform.TRIDENT || platform.EDGE;
+        this.setLocale(inject(OWL_DATE_TIME_LOCALE));
     }
 
-    public getYear(date: Date): number {
+    override setLocale(locale: string): void {
+        this.formatters = new WeakMap();
+        super.setLocale(locale);
+    }
+
+    getYear(date: Date): number {
         return date.getFullYear();
     }
 
-    public getMonth(date: Date): number {
+    getMonth(date: Date): number {
         return date.getMonth();
     }
 
-    public getDay(date: Date): number {
+    getDay(date: Date): number {
         return date.getDay();
     }
 
-    public getDate(date: Date): number {
+    getDate(date: Date): number {
         return date.getDate();
     }
 
-    public getHours(date: Date): number {
+    getHours(date: Date): number {
         return date.getHours();
     }
 
-    public getMinutes(date: Date): number {
+    getMinutes(date: Date): number {
         return date.getMinutes();
     }
 
-    public getSeconds(date: Date): number {
+    getSeconds(date: Date): number {
         return date.getSeconds();
     }
 
-    public getTime(date: Date): number {
+    getTime(date: Date): number {
         return date.getTime();
     }
 
-    public getNumDaysInMonth(date: Date): number {
+    getNumDaysInMonth(date: Date): number {
         return getNumDaysInMonth(date);
     }
 
-    public differenceInCalendarDays(dateLeft: Date, dateRight: Date): number {
-        if (this.isValid(dateLeft) && this.isValid(dateRight)) {
-            const dateLeftStartOfDay = this.createDate(
-                this.getYear(dateLeft),
-                this.getMonth(dateLeft),
-                this.getDate(dateLeft)
-            );
-            const dateRightStartOfDay = this.createDate(
-                this.getYear(dateRight),
-                this.getMonth(dateRight),
-                this.getDate(dateRight)
-            );
-
-            const timeStampLeft =
-                this.getTime(dateLeftStartOfDay) -
-                dateLeftStartOfDay.getTimezoneOffset() *
-                    this.milliseondsInMinute;
-            const timeStampRight =
-                this.getTime(dateRightStartOfDay) -
-                dateRightStartOfDay.getTimezoneOffset() *
-                    this.milliseondsInMinute;
-            return Math.round(
-                (timeStampLeft - timeStampRight) / this.millisecondsInDay
-            );
-        } else {
+    differenceInCalendarDays(dateLeft: Date, dateRight: Date): number | null {
+        if (!this.isValid(dateLeft) || !this.isValid(dateRight)) {
             return null;
         }
+
+        // The days are counted in the local time zone, whatever its offset is on each of them
+        const startOfDay = (date: Date) => {
+            const start = this.createDate(this.getYear(date), this.getMonth(date), this.getDate(date));
+            return start.getTime() - start.getTimezoneOffset() * MILLISECONDS_IN_MINUTE;
+        };
+        return Math.round((startOfDay(dateLeft) - startOfDay(dateRight)) / MILLISECONDS_IN_DAY);
     }
 
-    public getYearName(date: Date): string {
-        if (SUPPORTS_INTL_API) {
-            const dtf = new Intl.DateTimeFormat(this.getLocale(), {
-                year: 'numeric',
-                timeZone: 'utc'
-            });
-            return this.stripDirectionalityCharacters(this._format(dtf, date));
-        }
-        return String(this.getYear(date));
+    getYearName(date: Date): string {
+        return this.formatWith(this.createFormatter({ year: 'numeric' }), date);
     }
 
-    public getMonthNames(style: 'long' | 'short' | 'narrow'): string[] {
-        if (SUPPORTS_INTL_API) {
-            const dtf = new Intl.DateTimeFormat(this.getLocale(), {
-                month: style,
-                timeZone: 'utc'
-            });
-            return range(12, i =>
-                this.stripDirectionalityCharacters(
-                    this._format(dtf, new Date(2017, i, 1))
-                )
-            );
-        }
-        return DEFAULT_MONTH_NAMES[style];
+    getMonthNames(style: 'long' | 'short' | 'narrow'): string[] {
+        const formatter = this.createFormatter({ month: style });
+        return range(12, i => this.formatWith(formatter, new Date(2017, i, 1)));
     }
 
-    public getDayOfWeekNames(style: 'long' | 'short' | 'narrow'): string[] {
-        if (SUPPORTS_INTL_API) {
-            const dtf = new Intl.DateTimeFormat(this.getLocale(), {
-                weekday: style,
-                timeZone: 'utc'
-            });
-            return range(7, i =>
-                this.stripDirectionalityCharacters(
-                    this._format(dtf, new Date(2017, 0, i + 1))
-                )
-            );
-        }
-
-        return DEFAULT_DAY_OF_WEEK_NAMES[style];
+    getDayOfWeekNames(style: 'long' | 'short' | 'narrow'): string[] {
+        const formatter = this.createFormatter({ weekday: style });
+        return range(7, i => this.formatWith(formatter, new Date(2017, 0, i + 1)));
     }
 
-    public getDateNames(): string[] {
-        if (SUPPORTS_INTL_API) {
-            const dtf = new Intl.DateTimeFormat(this.getLocale(), {
-                day: 'numeric',
-                timeZone: 'utc'
-            });
-            return range(31, i =>
-                this.stripDirectionalityCharacters(
-                    this._format(dtf, new Date(2017, 0, i + 1))
-                )
-            );
-        }
-        return DEFAULT_DATE_NAMES;
+    getDateNames(): string[] {
+        const formatter = this.createFormatter({ day: 'numeric' });
+        return range(31, i => this.formatWith(formatter, new Date(2017, 0, i + 1)));
     }
 
-    public toIso8601(date: Date): string {
+    toIso8601(date: Date): string {
         return date.toISOString();
     }
 
-    public isEqual(dateLeft: Date, dateRight: Date): boolean {
-        if (this.isValid(dateLeft) && this.isValid(dateRight)) {
-            return dateLeft.getTime() === dateRight.getTime();
-        } else {
-            return false;
-        }
+    isEqual(dateLeft: Date | null, dateRight: Date | null): boolean {
+        return !!dateLeft && !!dateRight && this.isValid(dateLeft) && this.isValid(dateRight) &&
+            dateLeft.getTime() === dateRight.getTime();
     }
 
-    public isSameDay(dateLeft: Date, dateRight: Date): boolean {
-        if (this.isValid(dateLeft) && this.isValid(dateRight)) {
-            const dateLeftStartOfDay = this.clone(dateLeft);
-            const dateRightStartOfDay = this.clone(dateRight);
-            dateLeftStartOfDay.setHours(0, 0, 0, 0);
-            dateRightStartOfDay.setHours(0, 0, 0, 0);
-            return (
-                dateLeftStartOfDay.getTime() === dateRightStartOfDay.getTime()
-            );
-        } else {
-            return false;
-        }
+    isSameDay(dateLeft: Date | null, dateRight: Date | null): boolean {
+        return (
+            !!dateLeft &&
+            !!dateRight &&
+            this.isValid(dateLeft) &&
+            this.isValid(dateRight) &&
+            dateLeft.getFullYear() === dateRight.getFullYear() &&
+            dateLeft.getMonth() === dateRight.getMonth() &&
+            dateLeft.getDate() === dateRight.getDate()
+        );
     }
 
-    public isValid(date: Date): boolean {
-        return date && !isNaN(date.getTime());
+    isValid(date: Date): boolean {
+        return !!date && !isNaN(date.getTime());
     }
 
-    public invalid(): Date {
+    invalid(): Date {
         return new Date(NaN);
     }
 
-    public isDateInstance(obj: any): boolean {
+    isDateInstance(obj: unknown): boolean {
         return obj instanceof Date;
     }
 
-    public addCalendarYears(date: Date, amount: number): Date {
+    addCalendarYears(date: Date, amount: number): Date {
         return this.addCalendarMonths(date, amount * 12);
     }
 
-    public addCalendarMonths(date: Date, amount: number): Date {
+    addCalendarMonths(date: Date, amount: number): Date {
         const result = this.clone(date);
-        amount = Number(amount);
-
-        const desiredMonth = result.getMonth() + amount;
+        const desiredMonth = result.getMonth() + Number(amount);
         const dateWithDesiredMonth = new Date(0);
         dateWithDesiredMonth.setFullYear(result.getFullYear(), desiredMonth, 1);
         dateWithDesiredMonth.setHours(0, 0, 0, 0);
 
+        // The last day of the new month, if it is shorter than the day of the given date
         const daysInMonth = this.getNumDaysInMonth(dateWithDesiredMonth);
-        // Set the last day of the new month
-        // if the original date was the last day of the longer month
         result.setMonth(desiredMonth, Math.min(daysInMonth, result.getDate()));
         return result;
     }
 
-    public addCalendarDays(date: Date, amount: number): Date {
+    addCalendarDays(date: Date, amount: number): Date {
         const result = this.clone(date);
-        amount = Number(amount);
-        result.setDate(result.getDate() + amount);
+        result.setDate(result.getDate() + Number(amount));
         return result;
     }
 
-    public setHours(date: Date, amount: number): Date {
+    setHours(date: Date, amount: number): Date {
         const result = this.clone(date);
         result.setHours(amount);
         return result;
     }
 
-    public setMinutes(date: Date, amount: number): Date {
+    setMinutes(date: Date, amount: number): Date {
         const result = this.clone(date);
         result.setMinutes(amount);
         return result;
     }
 
-    public setSeconds(date: Date, amount: number): Date {
+    setSeconds(date: Date, amount: number): Date {
         const result = this.clone(date);
         result.setSeconds(amount);
         return result;
     }
 
-    public createDate(
-        year: number,
-        month: number,
-        date: number,
-        hours: number = 0,
-        minutes: number = 0,
-        seconds: number = 0
-    ): Date {
+    createDate(year: number, month: number, date: number, hours = 0, minutes = 0, seconds = 0): Date {
         return createDate(year, month, date, hours, minutes, seconds);
     }
 
-    public clone(date: Date): Date {
+    /** A copy of the date without its milliseconds: the picker works with seconds */
+    clone(date: Date): Date {
         return this.createDate(
             this.getYear(date),
             this.getMonth(date),
@@ -286,59 +190,34 @@ export class NativeDateTimeAdapter extends DateTimeAdapter<Date> {
         );
     }
 
-    public now(): Date {
+    now(): Date {
         return new Date();
     }
 
-    public format(date: Date, displayFormat: any): string {
+    format(date: Date, displayFormat: Intl.DateTimeFormatOptions): string {
         if (!this.isValid(date)) {
-            throw Error('JSNativeDate: Cannot format invalid date.');
+            throw Error('NativeDateTimeAdapter: Cannot format invalid date.');
         }
-
-        if (SUPPORTS_INTL_API) {
-            if (
-                this._clampDate &&
-                (date.getFullYear() < 1 || date.getFullYear() > 9999)
-            ) {
-                date = this.clone(date);
-                date.setFullYear(
-                    Math.max(1, Math.min(9999, date.getFullYear()))
-                );
-            }
-
-            const dtf = this.createFormatter(displayFormat);
-            return this.stripDirectionalityCharacters(this._format(dtf, date));
-        }
-
-        return this.stripDirectionalityCharacters(date.toDateString());
+        return this.formatWith(this.getFormatter(displayFormat), date);
     }
 
-    public parse(value: any, parseFormat: any): Date | null {
-        // There is no way using the native JS Date to set the parse format or locale
+    /** The native `Date` cannot parse by a format or a locale: the parse format is not used */
+    parse(value: unknown, _parseFormat?: unknown): Date | null {
         if (typeof value === 'number') {
             return new Date(value);
         }
-        return value ? new Date(Date.parse(value)) : null;
+        return value ? new Date(Date.parse(value as string)) : null;
     }
 
-    public parseStrict(
+    override parseStrict(
         value: string,
-        displayFormat: any,
+        displayFormat: Intl.DateTimeFormatOptions,
         base?: Date | null
-    ): Date | null | undefined {
-        if (!SUPPORTS_INTL_API) {
-            return undefined;
-        }
+    ): Date | null {
         if (!value) {
             return null;
         }
-        return (
-            parseIntlFormat(
-                value,
-                this.createFormatter(displayFormat),
-                base || undefined
-            ) ?? this.invalid()
-        );
+        return parseIntlFormat(value, this.getFormatter(displayFormat), base || undefined) ?? this.invalid();
     }
 
     /**
@@ -346,7 +225,7 @@ export class NativeDateTimeAdapter extends DateTimeAdapter<Date> {
      * (https://www.ietf.org/rfc/rfc3339.txt) into valid Dates and empty string into null. Returns an
      * invalid date for all other values.
      */
-    public deserialize(value: any): Date | null {
+    override deserialize(value: unknown): Date | null {
         if (typeof value === 'string') {
             if (!value) {
                 return null;
@@ -364,45 +243,39 @@ export class NativeDateTimeAdapter extends DateTimeAdapter<Date> {
     }
 
     /**
-     * Strip out unicode LTR and RTL characters. Edge and IE insert these into formatted dates while
-     * other browsers do not. We remove them to make output consistent and because they interfere with
-     * date parsing.
-     */
-    private stripDirectionalityCharacters(str: string) {
-        return str.replace(/[\u200e\u200f]/g, '');
-    }
-
-    /**
      * The formatter of a display format, the only one for it:
      * format() writes the text with it, and parseStrict() reads the text by it.
-     * It is in UTC, _format() gives it the local date and time as the UTC ones.
      */
-    private createFormatter(displayFormat: any): Intl.DateTimeFormat {
-        return new Intl.DateTimeFormat(this.getLocale(), {
-            ...displayFormat,
-            timeZone: 'utc'
-        });
+    private getFormatter(displayFormat: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+        if (!displayFormat || typeof displayFormat !== 'object') {
+            // Not a key for the cache, Intl tells what is wrong with the format
+            return this.createFormatter(displayFormat);
+        }
+
+        let formatter = this.formatters.get(displayFormat);
+        if (!formatter) {
+            formatter = this.createFormatter(displayFormat);
+            this.formatters.set(displayFormat, formatter);
+        }
+        return formatter;
+    }
+
+    /** A formatter in UTC: formatWith() gives it the local date and time as the UTC ones */
+    private createFormatter(displayFormat: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+        return new Intl.DateTimeFormat(this.getLocale(), { ...displayFormat, timeZone: 'utc' });
     }
 
     /**
-     * When converting Date object to string, javascript built-in functions may return wrong
-     * results because it applies its internal DST rules. The DST rules around the world change
-     * very frequently, and the current valid rule is not always valid in previous years though.
-     * We work around this problem building a new Date object which has its internal UTC
-     * representation with the local date and time.
+     * Formats the local date and time with a formatter in UTC.
+     * The formatter would apply the current rules of the time zone to any year, and they change
+     * over the years: a date with the local date and time as its UTC ones has no such rules to apply.
+     * The directionality characters that some locales add are removed: they are not typed
+     * and interfere with parsing.
      */
-    private _format(dtf: Intl.DateTimeFormat, date: Date) {
-        const d = new Date(
-            Date.UTC(
-                date.getFullYear(),
-                date.getMonth(),
-                date.getDate(),
-                date.getHours(),
-                date.getMinutes(),
-                date.getSeconds(),
-                date.getMilliseconds()
-            )
-        );
-        return dtf.format(d);
+    private formatWith(formatter: Intl.DateTimeFormat, date: Date): string {
+        const utc = new Date();
+        utc.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+        utc.setUTCHours(date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds());
+        return formatter.format(utc).replace(/[‎‏]/g, '');
     }
 }

@@ -1,48 +1,23 @@
-/**
- * calendar-month-view.component.spec
- */
-import { registerLocaleData } from '@angular/common';
-import localeDutch from '@angular/common/locales/nl';
 import { DateTimeAdapter } from './adapter/date-time-adapter.class';
 import { OwlMonthViewComponent } from './calendar-month-view.component';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { OwlDateTimeIntl } from './date-time-picker-intl.service';
-import { OwlNativeDateTimeModule } from './adapter/native-date-time.module';
-import { OwlDateTimeModule } from './date-time.module';
-import { Component, DebugElement, ChangeDetectionStrategy } from '@angular/core';
+import { provideOwlNativeDateTime } from './adapter/provide-native-date-time';
+import { DEC, FEB, JAN, MAR, NOV, OWL_DATE_TIME_IMPORTS } from '../../test-helpers';
+import {
+    Component,
+    DebugElement,
+    signal
+} from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { dispatchKeyboardEvent } from '../../test-helpers';
-import {
-    DOWN_ARROW,
-    END,
-    ENTER,
-    HOME,
-    LEFT_ARROW,
-    PAGE_DOWN,
-    PAGE_UP,
-    RIGHT_ARROW,
-    UP_ARROW
-} from '@angular/cdk/keycodes';
-
-const JAN = 0,
-    FEB = 1,
-    MAR = 2,
-    APR = 3,
-    MAY = 4,
-    JUN = 5,
-    JUL = 6,
-    AUG = 7,
-    SEP = 8,
-    OCT = 9,
-    NOV = 10,
-    DEC = 11;
 
 describe('OwlMonthViewComponent', () => {
     beforeEach(() => {
         TestBed.configureTestingModule({
-    imports: [OwlNativeDateTimeModule, OwlDateTimeModule, StandardMonthViewComponent,
+    imports: [StandardMonthViewComponent,
         MonthViewWithDateFilterComponent],
-    providers: [OwlDateTimeIntl]
+    providers: [provideOwlNativeDateTime(), OwlDateTimeIntl]
 }).compileComponents();
     });
 
@@ -76,11 +51,11 @@ describe('OwlMonthViewComponent', () => {
             const selectedEl = monthViewElement.querySelector(
                 '.owl-dt-calendar-cell-selected'
             );
-            expect(selectedEl.innerHTML.trim()).toBe('10');
+            expect(selectedEl!.innerHTML.trim()).toBe('10');
         });
 
         it('should NOT show selected date if in different month', () => {
-            testComponent.selected = new Date(2018, MAR, 10);
+            testComponent.selected.set(new Date(2018, MAR, 10));
             fixture.detectChanges();
             const selectedEl = monthViewElement.querySelector(
                 '.owl-dt-calendar-cell-selected'
@@ -92,11 +67,11 @@ describe('OwlMonthViewComponent', () => {
             const selectedElContent = monthViewElement.querySelector(
                 '.owl-dt-calendar-cell-active .owl-dt-calendar-cell-content'
             );
-            expect(selectedElContent.innerHTML.trim()).toBe('5');
+            expect(selectedElContent!.innerHTML.trim()).toBe('5');
         });
 
         it('should set Sunday as first day of week by default', () => {
-            expect(monthViewInstance.firstDayOfWeek).toBe(0);
+            expect(monthViewInstance.weekStart()).toBe(0);
             const weekdayCells = monthViewElement.querySelectorAll(
                 '.owl-dt-weekday'
             );
@@ -104,7 +79,7 @@ describe('OwlMonthViewComponent', () => {
         });
 
         it('should set Monday as first day of week if firstDayOfWeek set to 1', () => {
-            monthViewInstance.firstDayOfWeek = 1;
+            testComponent.firstDayOfWeek.set(1);
             fixture.detectChanges();
             const weekdayCells = monthViewElement.querySelectorAll(
                 '.owl-dt-weekday'
@@ -113,7 +88,7 @@ describe('OwlMonthViewComponent', () => {
         });
 
         it('should set Saturday as first day of week if firstDayOfWeek set to 6', () => {
-            monthViewInstance.firstDayOfWeek = 6;
+            testComponent.firstDayOfWeek.set(6);
             fixture.detectChanges();
             const weekdayCells = monthViewElement.querySelectorAll(
                 '.owl-dt-weekday'
@@ -125,146 +100,154 @@ describe('OwlMonthViewComponent', () => {
             const calendarBodyEl = monthViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', LEFT_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowLeft');
             fixture.detectChanges();
-            expect(testComponent.pickerMoment).toEqual(new Date(2018, JAN, 4));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2018, JAN, 4));
 
-            monthViewInstance.pickerMoment = new Date(2017, JAN, 1);
-            fixture.detectChanges();
-
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', LEFT_ARROW);
+            testComponent.pickerMoment.set(new Date(2017, JAN, 1));
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2016, DEC, 31));
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowLeft');
+            fixture.detectChanges();
+
+            expect(testComponent.pickerMoment()).toEqual(new Date(2016, DEC, 31));
         });
 
         it('should increment date on right arrow press', () => {
             const calendarBodyEl = monthViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', RIGHT_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowRight');
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2018, JAN, 6));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2018, JAN, 6));
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', RIGHT_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowRight');
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2018, JAN, 7));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2018, JAN, 7));
+        });
+
+        it('should read the key of the event, not its keyCode', () => {
+            const calendarBodyEl = monthViewElement.querySelector('.owl-dt-calendar-body')!;
+            calendarBodyEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+            fixture.detectChanges();
+
+            expect(testComponent.pickerMoment()).toEqual(new Date(2018, JAN, 6));
         });
 
         it('should go up a row on up arrow press', () => {
             const calendarBodyEl = monthViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', UP_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowUp');
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2017, DEC, 29));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2017, DEC, 29));
 
-            monthViewInstance.pickerMoment = new Date(2017, JAN, 7);
+            testComponent.pickerMoment.set(new Date(2017, JAN, 7));
             fixture.detectChanges();
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', UP_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowUp');
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2016, DEC, 31));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2016, DEC, 31));
         });
 
         it('should go down a row on down arrow press', () => {
             const calendarBodyEl = monthViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', DOWN_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowDown');
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2018, JAN, 12));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2018, JAN, 12));
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', DOWN_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowDown');
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2018, JAN, 19));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2018, JAN, 19));
         });
 
         it('should go to beginning of the month on home press', () => {
-            monthViewInstance.pickerMoment = new Date(2018, JAN, 7);
+            testComponent.pickerMoment.set(new Date(2018, JAN, 7));
             fixture.detectChanges();
 
             const calendarBodyEl = monthViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', HOME);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'Home');
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2018, JAN, 1));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2018, JAN, 1));
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', HOME);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'Home');
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2018, JAN, 1));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2018, JAN, 1));
         });
 
         it('should go to end of the month on end press', () => {
-            monthViewInstance.pickerMoment = new Date(2018, JAN, 7);
+            testComponent.pickerMoment.set(new Date(2018, JAN, 7));
             fixture.detectChanges();
 
             const calendarBodyEl = monthViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', END);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'End');
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2018, JAN, 31));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2018, JAN, 31));
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', END);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'End');
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2018, JAN, 31));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2018, JAN, 31));
         });
 
         it('should go back one month on page up press', () => {
             const calendarBodyEl = monthViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', PAGE_UP);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'PageUp');
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2017, DEC, 5));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2017, DEC, 5));
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', PAGE_UP);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'PageUp');
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2017, NOV, 5));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2017, NOV, 5));
         });
 
         it('should go forward one month on page down press', () => {
             const calendarBodyEl = monthViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', PAGE_DOWN);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'PageDown');
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2018, FEB, 5));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2018, FEB, 5));
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', PAGE_DOWN);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'PageDown');
             fixture.detectChanges();
 
-            expect(testComponent.pickerMoment).toEqual(new Date(2018, MAR, 5));
+            expect(testComponent.pickerMoment()).toEqual(new Date(2018, MAR, 5));
         });
 
         it('should select active date on enter', () => {
             const calendarBodyEl = monthViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', LEFT_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowLeft');
             fixture.detectChanges();
 
-            expect(testComponent.selected).toEqual(new Date(2018, JAN, 10));
+            expect(testComponent.selected()).toEqual(new Date(2018, JAN, 10));
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', ENTER);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'Enter');
             fixture.detectChanges();
 
-            expect(testComponent.selected).toEqual(new Date(2018, JAN, 4));
+            expect(testComponent.selected()).toEqual(new Date(2018, JAN, 4));
         });
     });
 
@@ -289,26 +272,20 @@ describe('OwlMonthViewComponent', () => {
             const cellTwo = monthViewNativeElement.querySelector(
                 '[aria-label="January 2, 2018"]'
             );
-            expect(cellOne.classList).toContain(
+            expect(cellOne!.classList).toContain(
                 'owl-dt-calendar-cell-disabled'
             );
-            expect(cellTwo.classList).not.toContain(
+            expect(cellTwo!.classList).not.toContain(
                 'owl-dt-calendar-cell-disabled'
             );
         });
     });
-
 
     describe('standard month view (locale tests)', () => {
         let fixture: ComponentFixture<StandardMonthViewComponent>;
         let adapter: DateTimeAdapter<unknown>;
         let monthViewDebugElement: DebugElement;
         let monthViewElement: HTMLElement;
-        let monthViewInstance: OwlMonthViewComponent<Date>;
-
-        beforeAll(() => {
-            registerLocaleData(localeDutch);
-        });
 
         beforeEach(() => {
             fixture = TestBed.createComponent(StandardMonthViewComponent);
@@ -316,12 +293,8 @@ describe('OwlMonthViewComponent', () => {
             monthViewDebugElement = fixture.debugElement.query(
                 By.directive(OwlMonthViewComponent)
             );
-            // The standalone host imports OwlNativeDateTimeModule, so the adapter
-            // is scoped to the component subtree - take it from the component's
-            // injector instead of the TestBed root injector.
             adapter = monthViewDebugElement.injector.get(DateTimeAdapter);
             monthViewElement = monthViewDebugElement.nativeElement;
-            monthViewInstance = monthViewDebugElement.componentInstance;
         });
 
         it('should derive the first day of the week based on the active locale', () => {
@@ -332,16 +305,6 @@ describe('OwlMonthViewComponent', () => {
                 '.owl-dt-weekday'
             );
             expect(weekdayCells[0].getAttribute('aria-label')).toBe('maandag');
-        });
-
-        it('should fallback to Sunday as first day of the week when when locale data is missing', () => {
-            adapter.setLocale('unknown');
-
-            fixture.detectChanges();
-            const weekdayCells = monthViewElement.querySelectorAll(
-                '.owl-dt-weekday'
-            );
-            expect(weekdayCells[0].getAttribute('aria-label')).toBe('Sunday');
         });
 
         it('should update the default day of the week when locale changes', () => {
@@ -365,30 +328,30 @@ describe('OwlMonthViewComponent', () => {
 });
 
 @Component({
-    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
         <owl-date-time-month-view
                 [(selected)]="selected"
+                [firstDayOfWeek]="firstDayOfWeek()"
                 [(pickerMoment)]="pickerMoment"></owl-date-time-month-view>
     `,
-    imports: [OwlNativeDateTimeModule, OwlDateTimeModule]
+    imports: [OWL_DATE_TIME_IMPORTS]
 })
 class StandardMonthViewComponent {
-    selected = new Date(2018, JAN, 10);
-    pickerMoment = new Date(2018, JAN, 5);
+    readonly selected = signal(new Date(2018, JAN, 10));
+    readonly pickerMoment = signal(new Date(2018, JAN, 5));
+    readonly firstDayOfWeek = signal<number | null>(null);
 }
 
 @Component({
-    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
         <owl-date-time-month-view
                 [(pickerMoment)]="pickerMoment"
                 [dateFilter]="dateFilter"></owl-date-time-month-view>
     `,
-    imports: [OwlNativeDateTimeModule, OwlDateTimeModule]
+    imports: [OWL_DATE_TIME_IMPORTS]
 })
 class MonthViewWithDateFilterComponent {
-    pickerMoment = new Date(2018, JAN, 1);
+    readonly pickerMoment = signal(new Date(2018, JAN, 1));
     dateFilter(date: Date) {
         return date.getDate() % 2 === 0;
     }

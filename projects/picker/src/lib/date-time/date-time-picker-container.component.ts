@@ -1,661 +1,445 @@
-/**
- * date-time-picker-container.component
- */
-
-import { AfterContentInit, AfterViewInit, AnimationCallbackEvent, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, OnDestroy, OnInit, inject, viewChild } from '@angular/core';
-import { OwlDateTimeIntl } from './date-time-picker-intl.service';
-import { OwlCalendarComponent } from './calendar.component';
-import { IDateTimePickerAnimationEvent } from './date-time-picker-animation-event';
-import { OwlTimerComponent } from './timer.component';
-import { DateTimeAdapter } from './adapter/date-time-adapter.class';
-import { OwlDateTime, PickerType } from './date-time.class';
-import { Observable, Subject } from 'rxjs';
 import {
-    DOWN_ARROW,
-    LEFT_ARROW,
-    RIGHT_ARROW,
-    SPACE,
-    UP_ARROW,
-} from '@angular/cdk/keycodes';
+    afterNextRender,
+    AfterViewInit,
+    AnimationCallbackEvent,
+    Component,
+    ElementRef,
+    inject,
+    OnDestroy,
+    OnInit,
+    signal,
+    viewChild
+} from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { NgClass } from '@angular/common';
+import { Subject } from 'rxjs';
+import { injectDateTimeAdapter } from './adapter/date-time-adapter.class';
+import { OwlCalendarComponent } from './calendar.component';
+import { OwlDateTimeIntl } from './date-time-picker-intl.service';
+import { OwlDateTime } from './date-time.class';
+import { OwlTimerComponent } from './timer.component';
 
+/**
+ * The content of a picker: the calendar, the timer, the range info and the buttons.
+ * owl-date-time shows it in a popup or a dialog, owl-date-time-inline in its own template.
+ */
 @Component({
-    exportAs: 'owlDateTimeContainer',
     selector: 'owl-date-time-container',
+    exportAs: 'owlDateTimeContainer',
     templateUrl: './date-time-picker-container.component.html',
-    styleUrls: ['./date-time-picker-container.component.scss'],
-    changeDetection: ChangeDetectionStrategy.OnPush,
-    preserveWhitespaces: false,
     host: {
-        '(animate.enter)': 'onAnimateEnter($event)',
-        '(animate.leave)': 'onAnimateLeave($event)',
-        '[class.owl-dt-container]': 'owlDTContainerClass',
-        '[class.owl-dt-popup-container]': 'owlDTPopupContainerClass',
-        '[class.owl-dt-dialog-container]': 'owlDTDialogContainerClass',
-        '[class.owl-dt-inline-container]': 'owlDTInlineContainerClass',
-        '[class.owl-dt-container-disabled]': 'owlDTContainerDisabledClass',
-        '[attr.id]': 'owlDTContainerId',
+        class: 'owl-dt-container',
+        '[class.owl-dt-popup-container]': "picker.pickerMode() === 'popup'",
+        '[class.owl-dt-dialog-container]': "picker.pickerMode() === 'dialog'",
+        '[class.owl-dt-inline-container]': "picker.pickerMode() === 'inline'",
+        '[class.owl-dt-container-disabled]': 'picker.isDisabled()',
+        '[attr.id]': 'picker.id',
+        '(animate.enter)': 'onAnimateEnter($event)'
     },
-    imports: [
-        CdkTrapFocus,
-        OwlCalendarComponent,
-        OwlTimerComponent,
-        NgClass,
-    ],
+    imports: [CdkTrapFocus, OwlCalendarComponent, OwlTimerComponent]
 })
-export class OwlDateTimeContainerComponent<T>
-    implements OnInit, AfterContentInit, AfterViewInit, OnDestroy
-{
-    private cdRef = inject(ChangeDetectorRef);
-    private elmRef = inject(ElementRef);
-    private pickerIntl = inject(OwlDateTimeIntl);
-    private dateTimeAdapter = inject<DateTimeAdapter<T>>(DateTimeAdapter, { optional: true })!;
+export class OwlDateTimeContainerComponent<T> implements OnInit, AfterViewInit, OnDestroy {
+    private readonly elmRef = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly dateTimeAdapter = injectDateTimeAdapter<T>();
+    protected readonly pickerIntl = inject(OwlDateTimeIntl);
 
-    readonly calendar = viewChild(OwlCalendarComponent);
-    readonly timer = viewChild(OwlTimerComponent);
+    /** The picker the container is the content of: owl-date-time or owl-date-time-inline */
+    protected readonly picker = inject<OwlDateTime<T>>(OwlDateTime);
 
-    public picker: OwlDateTime<T>;
-    public activeSelectedIndex = 0; // The current active SelectedIndex in range select mode (0: 'from', 1: 'to')
+    private readonly calendar = viewChild(OwlCalendarComponent);
+    private readonly timer = viewChild(OwlTimerComponent);
 
-    /** Whether an inverted range is corrected only on 'Set' or when the other end is activated (see OwlDateTimeComponent). */
-    public lazyValidation = false;
+    /** The end of the range that the calendar and the timer change: 0 is 'from', 1 is 'to' */
+    readonly activeSelectedIndex = signal(0);
 
-    /** Emits when an animation state changes. */
-    public animationStateChanged = new EventEmitter<IDateTimePickerAnimationEvent>();
-
-    // retain start and end time
-    private retainStartTime: T;
-    private retainEndTime: T;
+    private readonly _pickerMoment = signal<T | null>(null);
 
     /**
-     * Stream emits when try to hide picker
-     * */
-    private hidePicker$ = new Subject<any>();
-
-    get hidePickerStream(): Observable<any> {
-        return this.hidePicker$.asObservable();
-    }
-
-    /**
-     * Stream emits when try to confirm the selected value
-     * */
-    private confirmSelected$ = new Subject<any>();
-
-    get confirmSelectedStream(): Observable<any> {
-        return this.confirmSelected$.asObservable();
-    }
-
-    private beforePickerOpened$ = new Subject<any>();
-
-    get beforePickerOpenedStream(): Observable<any> {
-        return this.beforePickerOpened$.asObservable();
-    }
-
-    private pickerOpened$ = new Subject<any>();
-
-    get pickerOpenedStream(): Observable<any> {
-        return this.pickerOpened$.asObservable();
-    }
-
-    /**
-     * The current picker moment. This determines which time period is shown and which date is
-     * highlighted when using keyboard navigation.
+     * The picker moment: the date the calendar shows the period of and the timer shows the time of,
+     * the one the keyboard navigation moves.
      */
-    private _clamPickerMoment: T;
+    readonly pickerMoment = this._pickerMoment.asReadonly();
 
-    get pickerMoment() {
-        return this._clamPickerMoment;
+    /** The times of the range ends, a new day of an end keeps the time of the end */
+    private retainStartTime: T | null = null;
+    private retainEndTime: T | null = null;
+
+    private readonly hidePicker$ = new Subject<void>();
+    private readonly confirmSelected$ = new Subject<void>();
+    private readonly beforePickerOpened$ = new Subject<void>();
+    private readonly pickerOpened$ = new Subject<void>();
+
+    /** Emits when the picker is to close without confirming the selection */
+    readonly hidePickerStream = this.hidePicker$.asObservable();
+
+    /** Emits when the selection is confirmed */
+    readonly confirmSelectedStream = this.confirmSelected$.asObservable();
+
+    /** Emits when the enter animation starts: at once when the animations are disabled */
+    readonly beforePickerOpenedStream = this.beforePickerOpened$.asObservable();
+
+    /** Emits when the enter animation is done: at once when the animations are disabled */
+    readonly pickerOpenedStream = this.pickerOpened$.asObservable();
+
+    /** Whether Angular has run the enter animation: it does not when the animations are disabled */
+    private animated = false;
+
+    protected get fromFormattedValue(): string {
+        return this.formatValue(this.picker.selecteds()[0]);
     }
 
-    set pickerMoment(value: T) {
-        if (value) {
-            this._clamPickerMoment = this.dateTimeAdapter.clampDate(
-                value,
-                this.picker.minDateTime,
-                this.picker.maxDateTime,
-            );
-        }
-        this.cdRef.markForCheck();
-    }
-
-    get pickerType(): PickerType {
-        return this.picker.pickerType;
-    }
-
-    get cancelLabel(): string {
-        return this.pickerIntl.cancelBtnLabel;
-    }
-
-    get setLabel(): string {
-        return this.pickerIntl.setBtnLabel;
-    }
-
-    /**
-     * The range 'from' label
-     * */
-    get fromLabel(): string {
-        return this.pickerIntl.rangeFromLabel;
-    }
-
-    /**
-     * The range 'to' label
-     * */
-    get toLabel(): string {
-        return this.pickerIntl.rangeToLabel;
+    protected get toFormattedValue(): string {
+        return this.formatValue(this.picker.selecteds()[1]);
     }
 
     /**
-     * The range 'from' formatted value
-     * */
-    get fromFormattedValue(): string {
-        const value = this.picker.selecteds[0];
-        return value
-            ? this.dateTimeAdapter.format(value, this.picker.formatString)
-            : '';
+     * The Cancel and Set buttons are shown in the dialog,
+     * and in the popup unless it has the calendar only: a click on a date confirms it there.
+     */
+    protected get showControlButtons(): boolean {
+        const pickerMode = this.picker.pickerMode();
+        return pickerMode === 'dialog' || (pickerMode !== 'inline' && this.picker.pickerType() !== 'calendar');
     }
 
-    /**
-     * The range 'to' formatted value
-     * */
-    get toFormattedValue(): string {
-        const value = this.picker.selecteds[1];
-        return value
-            ? this.dateTimeAdapter.format(value, this.picker.formatString)
-            : '';
-    }
-
-    /**
-     * Cases in which the control buttons show in the picker
-     * 1) picker mode is 'dialog'
-     * 2) picker type is NOT 'calendar' and the picker mode is NOT 'inline'
-     * */
-    get showControlButtons(): boolean {
-        return (
-            this.picker.pickerMode === 'dialog' ||
-            (this.picker.pickerType !== 'calendar' &&
-                this.picker.pickerMode !== 'inline')
-        );
-    }
-
-    get containerElm(): HTMLElement {
-        return this.elmRef.nativeElement;
-    }
-
-    get owlDTContainerClass(): boolean {
-        return true;
-    }
-
-    get owlDTPopupContainerClass(): boolean {
-        return this.picker.pickerMode === 'popup';
-    }
-
-    get owlDTDialogContainerClass(): boolean {
-        return this.picker.pickerMode === 'dialog';
-    }
-
-    get owlDTInlineContainerClass(): boolean {
-        return this.picker.pickerMode === 'inline';
-    }
-
-    get owlDTContainerDisabledClass(): boolean {
-        return this.picker.disabled;
-    }
-
-    get owlDTContainerId(): string {
-        return this.picker.id;
-    }
-
-    get owlDTContainerAnimation(): any {
-        return this.picker.pickerMode === 'inline' ? '' : 'enter';
-    }
-
-    public ngOnInit() {
-        if (this.picker.selectMode === 'range') {
-            if (this.picker.selecteds[0]) {
-                this.retainStartTime = this.dateTimeAdapter.clone(
-                    this.picker.selecteds[0],
-                );
+    constructor() {
+        // Angular runs the enter animation in the first render, before its read phase.
+        // When it has not run by then, the animations are disabled: the picker is open at once.
+        afterNextRender({
+            read: () => {
+                if (!this.animated) {
+                    this.beforePickerOpened$.next();
+                    this.pickerOpened$.next();
+                }
             }
-            if (this.picker.selecteds[1]) {
-                this.retainEndTime = this.dateTimeAdapter.clone(
-                    this.picker.selecteds[1],
-                );
-            }
-        }
+        });
     }
 
-    public ngOnDestroy(): void {
-        // The enter animation completes via an async promise. If this container is
-        // destroyed before it settles (e.g. opened then torn down), that late
-        // callback would push into these streams and re-emit lifecycle events on
-        // the already-destroyed picker. Completing them makes such a late `next()`
-        // a no-op. `animationStateChanged` is intentionally left open so the leave
-        // animation can still drive the dialog teardown.
+    ngOnInit(): void {
+        if (this.picker.selectMode() === 'range') {
+            const [from, to] = this.picker.selecteds();
+            this.retainStartTime = from ? this.dateTimeAdapter.clone(from) : null;
+            this.retainEndTime = to ? this.dateTimeAdapter.clone(to) : null;
+        }
+
+        this.setPickerMoment(this.picker.startDate() || this.dateTimeAdapter.now());
+        this.activeSelectedIndex.set(this.picker.selectMode() === 'rangeTo' ? 1 : 0);
+    }
+
+    ngAfterViewInit(): void {
+        this.focusPicker();
+    }
+
+    ngOnDestroy(): void {
+        // The enter animation ends in a promise. When the container is destroyed before it ends,
+        // the completed streams ignore the late event: the picker is not told that it is open.
         this.beforePickerOpened$.complete();
         this.pickerOpened$.complete();
         this.hidePicker$.complete();
         this.confirmSelected$.complete();
     }
 
-    public ngAfterContentInit(): void {
-        this.initPicker();
-    }
-
-    public ngAfterViewInit(): void {
-        this.focusPicker();
-    }
-
-    public handleContainerAnimationStart(animationName: 'enter' | 'leave'): void {
-        if (animationName === 'enter') {
-            this.beforePickerOpened$.next(null);
-        }
-        this.animationStateChanged.emit({
-            phaseName: 'start',
-            toState: animationName
-        });
-    }
-
-    public handleContainerAnimationDone(animationName: 'enter' | 'leave'): void {
-        if (animationName === 'enter') {
-            this.pickerOpened$.next(null);
-        }
-        this.animationStateChanged.emit({
-            phaseName: 'done',
-            toState: animationName
-        });
-    }
-
-    public dateSelected(date: T): void {
-        let result;
-
-        if (this.picker.isInSingleMode) {
-            result = this.dateSelectedInSingleMode(date);
-            if (result) {
-                this.pickerMoment = result;
-                this.picker.select(result);
-            } else {
-                // we close the picker when result is null and pickerType is calendar.
-                if (this.pickerType === 'calendar') {
-                    this.hidePicker$.next(null);
-                }
-            }
-            return;
-        }
-
-        if (this.picker.isInRangeMode) {
-            result = this.dateSelectedInRangeMode(date);
-            if (result) {
-                this.pickerMoment = result[this.activeSelectedIndex];
-                this.picker.select(result);
-            }
-        }
-    }
-
-    public timeSelected(time: T): void {
-        this.pickerMoment = this.dateTimeAdapter.clone(time);
-
-        if (!this.picker.dateTimeChecker(this.pickerMoment)) {
-            return;
-        }
-
-        if (this.picker.isInSingleMode) {
-            this.picker.select(this.pickerMoment);
-            return;
-        }
-
-        if (this.picker.isInRangeMode) {
-            const selecteds = [...this.picker.selecteds];
-
-            // check if the 'from' is after 'to' or 'to'is before 'from'
-            // In this case, we set both the 'from' and 'to' the same value
-            if (!this.lazyValidation && this.isRangeInverted(selecteds)) {
-                selecteds[0] = this.pickerMoment;
-                selecteds[1] = this.pickerMoment;
-            } else {
-                selecteds[this.activeSelectedIndex] = this.pickerMoment;
-            }
-
-            if (selecteds[0]) {
-                this.retainStartTime = this.dateTimeAdapter.clone(selecteds[0]);
-            }
-            if (selecteds[1]) {
-                this.retainEndTime = this.dateTimeAdapter.clone(selecteds[1]);
-            }
-            this.picker.select(selecteds);
+    /** Sets the picker moment, clamped between the min and the max. A missing date does not change it. */
+    setPickerMoment(value: T | null | undefined): void {
+        if (value) {
+            this._pickerMoment.set(
+                this.dateTimeAdapter.clampDate(value, this.picker.minDateTime(), this.picker.maxDateTime())
+            );
         }
     }
 
     /**
-     * Handle click on cancel button
+     * Plays the leave animation of the popup and of the dialog, resolves when it is done.
+     * The picker plays it before it removes the container: the overlay goes away with the container at once.
+     * Null when there is no leave animation: the animations are disabled, the container has not entered yet,
+     * or its duration is 0.
      */
-    public onCancelClicked(event: any): void {
-        this.hidePicker$.next(null);
-        event.preventDefault();
-        return;
+    animateLeave(): Promise<void> | null {
+        const element = this.elmRef.nativeElement;
+        if (!this.animated || !element.isConnected || typeof element.animate !== 'function') {
+            return null;
+        }
+        const duration = this.parseCssVariableDuration(element, '--container-leave-animation-duration');
+        if (duration === 0) {
+            return null;
+        }
+        return element
+            .animate([{ opacity: 1 }, { opacity: 0 }], {
+                duration: duration ?? 100,
+                easing: 'linear',
+                fill: 'forwards'
+            })
+            .finished.then(
+                () => undefined,
+                () => undefined
+            );
     }
 
-    /**
-     * Handle click on set button
-     */
-    public onSetClicked(event: any): void {
+    /** A date is selected in the calendar */
+    protected dateSelected(date: T): void {
+        if (this.picker.isInSingleMode) {
+            const result = this.dateSelectedInSingleMode(date);
+            if (result) {
+                this.setPickerMoment(result);
+                this.picker.select(result);
+            } else if (this.picker.pickerType() === 'calendar') {
+                // The selected day is clicked again: the calendar picker closes
+                this.hidePicker$.next();
+            }
+            return;
+        }
+
+        const result = this.dateSelectedInRangeMode(date);
+        if (result) {
+            this.setPickerMoment(result[this.activeSelectedIndex()]);
+            this.picker.select(result);
+        }
+    }
+
+    /** A time is selected in the timer */
+    protected timeSelected(time: T): void {
+        this.setPickerMoment(this.dateTimeAdapter.clone(time));
+        const moment = this.pickerMoment();
+
+        if (!moment || !this.picker.dateTimeChecker(moment)) {
+            return;
+        }
+
+        if (this.picker.isInSingleMode) {
+            this.picker.select(moment);
+            return;
+        }
+
+        const selecteds = [...this.picker.selecteds()];
+        if (!this.picker.lazyValidation() && this.isRangeInverted(selecteds)) {
+            // 'from' is after 'to', or 'to' is before 'from': both become the same
+            selecteds[0] = moment;
+            selecteds[1] = moment;
+        } else {
+            selecteds[this.activeSelectedIndex()] = moment;
+        }
+
+        if (selecteds[0]) {
+            this.retainStartTime = this.dateTimeAdapter.clone(selecteds[0]);
+        }
+        if (selecteds[1]) {
+            this.retainEndTime = this.dateTimeAdapter.clone(selecteds[1]);
+        }
+        this.picker.select(selecteds);
+    }
+
+    protected onCancelClicked(): void {
+        this.hidePicker$.next();
+    }
+
+    protected onSetClicked(): void {
         this.checkInvertedRange();
 
-        if (!this.picker.dateTimeChecker(this.pickerMoment)) {
-            this.hidePicker$.next(null);
-            event.preventDefault();
-            return;
+        if (this.picker.dateTimeChecker(this.pickerMoment())) {
+            this.confirmSelected$.next();
+        } else {
+            this.hidePicker$.next();
         }
-
-        this.confirmSelected$.next(event);
-        event.preventDefault();
-        return;
     }
 
-    /**
-     * Handle click on inform radio group
-     */
-    public handleClickOnInfoGroup(event: any, index: number): void {
+    protected handleClickOnInfoGroup(event: Event, index: number): void {
         this.setActiveSelectedIndex(index);
         event.preventDefault();
         event.stopPropagation();
     }
 
-    /**
-     * Handle click on inform radio group
-     */
-    public handleKeydownOnInfoGroup(
-        event: any,
-        next: any,
-        index: number,
-    ): void {
-        switch (event.keyCode) {
-            case DOWN_ARROW:
-            case RIGHT_ARROW:
-            case UP_ARROW:
-            case LEFT_ARROW:
+    /** The arrow keys move between the 'from' and the 'to' of the range info, the space activates one */
+    protected handleKeydownOnInfoGroup(event: KeyboardEvent, next: HTMLElement, index: number): void {
+        switch (event.key) {
+            case 'ArrowDown':
+            case 'ArrowRight':
+            case 'ArrowUp':
+            case 'ArrowLeft':
                 next.focus();
                 this.setActiveSelectedIndex(index === 0 ? 1 : 0);
-                event.preventDefault();
-                event.stopPropagation();
                 break;
 
-            case SPACE:
+            case ' ':
                 this.setActiveSelectedIndex(index);
-                event.preventDefault();
-                event.stopPropagation();
                 break;
 
             default:
                 return;
         }
+        event.preventDefault();
+        event.stopPropagation();
     }
 
     protected onAnimateEnter(event: AnimationCallbackEvent): void {
-        this.handleContainerAnimationStart('enter');
+        this.animated = true;
+        this.beforePickerOpened$.next();
+        const done = () => {
+            this.pickerOpened$.next();
+            event.animationComplete();
+        };
+
         const duration = this.parseCssVariableDuration(event.target, '--container-enter-animation-duration');
         if (duration === 0) {
-            this.handleContainerAnimationDone('enter');
-            event.animationComplete();
-        } else {
-            const animation = event.target.animate([
-                { opacity: 0, transform: 'scaleY(0)' },
-                { opacity: 1, transform: 'scaleY(1)' }
-            ], {
-                duration: duration ?? 400,
-                easing: 'cubic-bezier(0.25, 0.8, 0.25, 1)',
-                fill: 'forwards'
-            });
-            animation.finished.then(() => {
-                this.handleContainerAnimationDone('enter');
-                event.animationComplete();
-            });
+            done();
+            return;
         }
+        event.target
+            .animate(
+                [
+                    { opacity: 0, transform: 'scaleY(0)' },
+                    { opacity: 1, transform: 'scaleY(1)' }
+                ],
+                {
+                    duration: duration ?? 400,
+                    easing: 'cubic-bezier(0.25, 0.8, 0.25, 1)',
+                    fill: 'forwards'
+                }
+            )
+            .finished.then(done);
     }
 
-    protected onAnimateLeave(event: AnimationCallbackEvent): void {
-        this.handleContainerAnimationStart('leave');
-        const duration = this.parseCssVariableDuration(event.target, '--container-leave-animation-duration');
-        if (duration === 0) {
-            this.handleContainerAnimationDone('leave');
-            event.animationComplete();
-        } else {
-            event.target.animate([
-                { opacity: 1 },
-                { opacity: 0 }
-            ], {
-                duration: duration ?? 100,
-                easing: 'linear',
-                fill: 'forwards'
-            }).finished.then(() => {
-                this.handleContainerAnimationDone('leave');
-                event.animationComplete();
-            });
-        }
+    private formatValue(value: T | null | undefined): string {
+        return value ? this.dateTimeAdapter.format(value, this.picker.formatString()) : '';
     }
 
-    /**
-     * Set the value of activeSelectedIndex
-     */
     private setActiveSelectedIndex(index: number): void {
-        if (
-            this.picker.selectMode === 'range' &&
-            this.activeSelectedIndex !== index
-        ) {
-            this.activeSelectedIndex = index;
-
-            const selected = this.picker.selecteds[this.activeSelectedIndex];
-            if (this.picker.selecteds && selected) {
-                this.pickerMoment = this.dateTimeAdapter.clone(selected);
-            }
-
-            this.checkInvertedRange();
+        if (this.picker.selectMode() !== 'range' || this.activeSelectedIndex() === index) {
+            return;
         }
-        return;
+
+        this.activeSelectedIndex.set(index);
+        const selected = this.picker.selecteds()[index];
+        if (selected) {
+            this.setPickerMoment(this.dateTimeAdapter.clone(selected));
+        }
+        this.checkInvertedRange();
     }
 
-    private initPicker(): void {
-        this.pickerMoment = this.picker.startAt || this.dateTimeAdapter.now();
-        this.activeSelectedIndex = this.picker.selectMode === 'rangeTo' ? 1 : 0;
-    }
-
-    /**
-     * Select calendar date in single mode,
-     * it returns null when date is not selected.
-     */
+    /** The date to select in the single mode, null when the selected day is clicked again */
     private dateSelectedInSingleMode(date: T): T | null {
-        if (this.dateTimeAdapter.isSameDay(date, this.picker.selected)) {
-            return null;
-        }
-
-        return this.updateAndCheckCalendarDate(date);
+        return this.dateTimeAdapter.isSameDay(date, this.picker.selected())
+            ? null
+            : this.updateAndCheckCalendarDate(date);
     }
 
-    /**
-     * Select dates in range Mode
-     */
-    private dateSelectedInRangeMode(date: T): T[] | null {
-        let from = this.picker.selecteds[0];
-        let to = this.picker.selecteds[1];
-
+    /** The dates to select in the range modes, null when the date is not selectable */
+    private dateSelectedInRangeMode(date: T): (T | null)[] | null {
         const result = this.updateAndCheckCalendarDate(date);
-
         if (!result) {
             return null;
         }
 
-        // if the given calendar day is after or equal to 'from',
-        // set ths given date as 'to'
-        // otherwise, set it as 'from' and set 'to' to null
-        if (this.picker.selectMode === 'range') {
-            if (
-                this.picker.selecteds &&
-                this.picker.selecteds.length &&
-                !to &&
-                from &&
-                this.dateTimeAdapter.differenceInCalendarDays(result, from) >= 0
-            ) {
-                if (this.picker.endAt && !this.retainEndTime) {
-                    to = this.dateTimeAdapter.createDate(
-                        this.dateTimeAdapter.getYear(result),
-                        this.dateTimeAdapter.getMonth(result),
-                        this.dateTimeAdapter.getDate(result),
-                        this.dateTimeAdapter.getHours(this.picker.endAt),
-                        this.dateTimeAdapter.getMinutes(this.picker.endAt),
-                        this.dateTimeAdapter.getSeconds(this.picker.endAt),
-                    );
-                } else if (this.retainEndTime) {
-                    to = this.dateTimeAdapter.createDate(
-                        this.dateTimeAdapter.getYear(result),
-                        this.dateTimeAdapter.getMonth(result),
-                        this.dateTimeAdapter.getDate(result),
-                        this.dateTimeAdapter.getHours(this.retainEndTime),
-                        this.dateTimeAdapter.getMinutes(this.retainEndTime),
-                        this.dateTimeAdapter.getSeconds(this.retainEndTime),
-                    );
+        let [from, to] = this.picker.selecteds();
+        switch (this.picker.selectMode()) {
+            case 'range':
+                if (from && !to && (this.dateTimeAdapter.differenceInCalendarDays(result, from) ?? -1) >= 0) {
+                    // The day of 'from' or a day after it: it is the 'to'
+                    to = this.withTimeOf(result, this.retainEndTime ?? this.picker.endDate());
+                    this.activeSelectedIndex.set(1);
                 } else {
-                    to = result;
+                    // Otherwise a new range starts
+                    from = this.withTimeOf(result, this.retainStartTime ?? this.picker.startDate());
+                    to = null;
+                    this.activeSelectedIndex.set(0);
                 }
-                this.activeSelectedIndex = 1;
-            } else {
-                if (this.picker.startAt && !this.retainStartTime) {
-                    from = this.dateTimeAdapter.createDate(
-                        this.dateTimeAdapter.getYear(result),
-                        this.dateTimeAdapter.getMonth(result),
-                        this.dateTimeAdapter.getDate(result),
-                        this.dateTimeAdapter.getHours(this.picker.startAt),
-                        this.dateTimeAdapter.getMinutes(this.picker.startAt),
-                        this.dateTimeAdapter.getSeconds(this.picker.startAt),
-                    );
-                } else if (this.retainStartTime) {
-                    from = this.dateTimeAdapter.createDate(
-                        this.dateTimeAdapter.getYear(result),
-                        this.dateTimeAdapter.getMonth(result),
-                        this.dateTimeAdapter.getDate(result),
-                        this.dateTimeAdapter.getHours(this.retainStartTime),
-                        this.dateTimeAdapter.getMinutes(this.retainStartTime),
-                        this.dateTimeAdapter.getSeconds(this.retainStartTime),
-                    );
-                } else {
-                    from = result;
+                break;
+
+            case 'rangeFrom':
+                from = result;
+                if (to && this.dateTimeAdapter.compare(from, to) > 0) {
+                    to = null;
                 }
-                to = null;
-                this.activeSelectedIndex = 0;
-            }
-        } else if (this.picker.selectMode === 'rangeFrom') {
-            from = result;
+                break;
 
-            // if the from value is after the to value, set the to value as null
-            if (to && this.dateTimeAdapter.compare(from, to) > 0) {
-                to = null;
-            }
-        } else if (this.picker.selectMode === 'rangeTo') {
-            to = result;
-
-            // if the from value is after the to value, set the from value as null
-            if (from && this.dateTimeAdapter.compare(from, to) > 0) {
-                from = null;
-            }
+            case 'rangeTo':
+                to = result;
+                if (from && this.dateTimeAdapter.compare(from, to) > 0) {
+                    from = null;
+                }
+                break;
         }
 
-        return [from, to];
+        return [from ?? null, to ?? null];
+    }
+
+    /** The day of the date with the time of another date, the date itself when there is no other one */
+    private withTimeOf(date: T, time: T | null): T {
+        return time
+            ? this.dateTimeAdapter.createDate(
+                  this.dateTimeAdapter.getYear(date),
+                  this.dateTimeAdapter.getMonth(date),
+                  this.dateTimeAdapter.getDate(date),
+                  this.dateTimeAdapter.getHours(time),
+                  this.dateTimeAdapter.getMinutes(time),
+                  this.dateTimeAdapter.getSeconds(time)
+              )
+            : date;
     }
 
     /**
-     * Update the given calendar date's time and check if it is valid
-     * Because the calendar date has 00:00:00 as default time, if the picker type is 'both',
-     * we need to update the given calendar date's time before selecting it.
-     * if it is valid, return the updated dateTime
-     * if it is not valid, return null
+     * The date time of a day of the calendar, null when it is not selectable.
+     * A day of the calendar has no time: with the timer shown, it takes the time of the picker moment.
      */
-    private updateAndCheckCalendarDate(date: T): T {
-        let result;
+    private updateAndCheckCalendarDate(date: T): T | null {
+        const result =
+            this.picker.pickerType() === 'both'
+                ? this.dateTimeAdapter.clampDate(
+                      this.withTimeOf(date, this.pickerMoment()),
+                      this.picker.minDateTime(),
+                      this.picker.maxDateTime()
+                  )
+                : this.dateTimeAdapter.clone(date);
 
-        // if the picker is 'both', update the calendar date's time value
-        if (this.picker.pickerType === 'both') {
-            result = this.dateTimeAdapter.createDate(
-                this.dateTimeAdapter.getYear(date),
-                this.dateTimeAdapter.getMonth(date),
-                this.dateTimeAdapter.getDate(date),
-                this.dateTimeAdapter.getHours(this.pickerMoment),
-                this.dateTimeAdapter.getMinutes(this.pickerMoment),
-                this.dateTimeAdapter.getSeconds(this.pickerMoment),
-            );
-            result = this.dateTimeAdapter.clampDate(
-                result,
-                this.picker.minDateTime,
-                this.picker.maxDateTime,
-            );
-        } else {
-            result = this.dateTimeAdapter.clone(date);
-        }
-
-        // check the updated dateTime
         return this.picker.dateTimeChecker(result) ? result : null;
     }
 
-    /**
-     * Whether the picker moment of the active end is after 'to' (or before 'from').
-     */
-    private isRangeInverted(selecteds: T[]): boolean {
-        return (
-            (this.activeSelectedIndex === 0 &&
-                !!selecteds[1] &&
-                this.dateTimeAdapter.compare(this.pickerMoment, selecteds[1]) === 1) ||
-            (this.activeSelectedIndex === 1 &&
-                !!selecteds[0] &&
-                this.dateTimeAdapter.compare(this.pickerMoment, selecteds[0]) === -1)
-        );
+    /** Whether the picker moment of the active end is after 'to', or before 'from' */
+    private isRangeInverted(selecteds: (T | null)[]): boolean {
+        const moment = this.pickerMoment();
+        const [from, to] = selecteds;
+        if (!moment) {
+            return false;
+        }
+        return this.activeSelectedIndex() === 0
+            ? !!to && this.dateTimeAdapter.compare(moment, to) > 0
+            : !!from && this.dateTimeAdapter.compare(moment, from) < 0;
     }
 
-    /**
-     * With lazyValidation, sets both the 'from' and 'to' to the picker moment when the range is inverted.
-     */
+    /** With lazyValidation, sets both the 'from' and the 'to' to the picker moment when the range is inverted */
     private checkInvertedRange(): void {
-        if (!this.lazyValidation || !this.picker.isInRangeMode) {
+        if (!this.picker.lazyValidation() || !this.picker.isInRangeMode) {
             return;
         }
 
-        const selecteds = [...this.picker.selecteds];
-        if (this.isRangeInverted(selecteds)) {
-            selecteds[0] = this.pickerMoment;
-            selecteds[1] = this.pickerMoment;
-            this.picker.select(selecteds);
+        if (this.isRangeInverted(this.picker.selecteds())) {
+            const moment = this.pickerMoment();
+            this.picker.select([moment, moment]);
         }
     }
 
-    /**
-     * Focus to the picker
-     * */
+    /** The popup and the dialog take the focus: to the active date, or to the timer when there is no calendar */
     private focusPicker(): void {
-        if (this.picker.pickerMode === 'inline') {
+        if (this.picker.pickerMode() === 'inline') {
             return;
         }
 
         const calendar = this.calendar();
-        const timer = this.timer();
         if (calendar) {
             calendar.focusActiveCell();
-        } else if (timer) {
-            timer.focus();
+        } else {
+            this.timer()?.focus();
         }
     }
 
-    private parseCssVariableDuration(el: Element, cssVariableName: string) {
-        const durationStr = getComputedStyle(el).getPropertyValue(cssVariableName).trim();
-
-        // Convert to ms
-        let duration: number | undefined = undefined;
-        if (durationStr.endsWith('ms')) {
-            duration = parseFloat(durationStr);
-        } else if (durationStr.endsWith('s')) {
-            duration = parseFloat(durationStr) * 1000;
-        } else if (durationStr) {
-            duration = parseFloat(durationStr);
-            if (isNaN(duration)) {
-                duration = undefined;
-            }
+    /** The duration in milliseconds of a CSS variable, undefined when it is not set */
+    private parseCssVariableDuration(element: Element, cssVariableName: string): number | undefined {
+        const text = getComputedStyle(element).getPropertyValue(cssVariableName).trim();
+        if (!text) {
+            return undefined;
         }
-        return duration;
+
+        const value = parseFloat(text);
+        if (isNaN(value)) {
+            return undefined;
+        }
+        return text.endsWith('s') && !text.endsWith('ms') ? value * 1000 : value;
     }
 }

@@ -1,4 +1,4 @@
-import { Component, signal, Injectable, inject } from '@angular/core';
+import { Component, computed, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe, registerLocaleData } from '@angular/common';
 import localeAr from '@angular/common/locales/ar';
@@ -12,6 +12,8 @@ import {
   OwlDateTimeInputDirective,
   OwlDateTimeInlineComponent,
   OwlDateTimeIntl,
+  OWL_DATE_TIME_DEFAULT_LABELS,
+  OwlDateTimeLabels,
   DateTimeAdapter
 } from '../../../projects/picker/src/public-api';
 
@@ -22,97 +24,146 @@ registerLocaleData(localeDe, 'de');
 registerLocaleData(localeEs, 'es');
 registerLocaleData(localeJa, 'ja');
 
-// Arabic Labels
-@Injectable()
-export class ArabicIntl extends OwlDateTimeIntl {
-  override cancelBtnLabel = 'إلغاء';
-  override setBtnLabel = 'تعيين';
-  override rangeFromLabel = 'من';
-  override rangeToLabel = 'إلى';
-  override hour12AMLabel = 'ص';
-  override hour12PMLabel = 'م';
-  override prevMonthLabel = 'الشهر السابق';
-  override nextMonthLabel = 'الشهر القادم';
-  override prevYearLabel = 'السنة السابقة';
-  override nextYearLabel = 'السنة القادمة';
-  override switchToMonthViewLabel = 'التغيير إلى عرض الشهر';
-  override switchToMultiYearViewLabel = 'اختر الشهر والسنة';
-}
+// The labels of each language: all of them, so that a switch of the language changes every label
 
-// French Labels
-@Injectable()
-export class FrenchIntl extends OwlDateTimeIntl {
-  override cancelBtnLabel = 'Annuler';
-  override setBtnLabel = 'Valider';
-  override rangeFromLabel = 'De';
-  override rangeToLabel = 'À';
-  override hour12AMLabel = 'AM';
-  override hour12PMLabel = 'PM';
-  override prevMonthLabel = 'Mois précédent';
-  override nextMonthLabel = 'Mois suivant';
-  override prevYearLabel = 'Année précédente';
-  override nextYearLabel = 'Année suivante';
-  override switchToMonthViewLabel = 'Passer à la vue du mois';
-  override switchToMultiYearViewLabel = 'Choisir le mois et l\'année';
-}
+const ENGLISH_LABELS = OWL_DATE_TIME_DEFAULT_LABELS;
 
-// German Labels
-@Injectable()
-export class GermanIntl extends OwlDateTimeIntl {
-  override cancelBtnLabel = 'Abbrechen';
-  override setBtnLabel = 'Bestätigen';
-  override rangeFromLabel = 'Von';
-  override rangeToLabel = 'Bis';
-  override hour12AMLabel = 'AM';
-  override hour12PMLabel = 'PM';
-  override prevMonthLabel = 'Vorheriger Monat';
-  override nextMonthLabel = 'Nächster Monat';
-  override prevYearLabel = 'Vorheriges Jahr';
-  override nextYearLabel = 'Nächstes Jahr';
-  override switchToMonthViewLabel = 'Zur Monatsansicht wechseln';
-  override switchToMultiYearViewLabel = 'Monat und Jahr wählen';
-}
+const ARABIC_LABELS: OwlDateTimeLabels = {
+  upSecondLabel: 'إضافة ثانية',
+  downSecondLabel: 'إنقاص ثانية',
+  upMinuteLabel: 'إضافة دقيقة',
+  downMinuteLabel: 'إنقاص دقيقة',
+  upHourLabel: 'إضافة ساعة',
+  downHourLabel: 'إنقاص ساعة',
+  hourInputLabel: 'الساعة',
+  minuteInputLabel: 'الدقيقة',
+  secondInputLabel: 'الثانية',
+  prevMonthLabel: 'الشهر السابق',
+  nextMonthLabel: 'الشهر القادم',
+  prevYearLabel: 'السنة السابقة',
+  nextYearLabel: 'السنة القادمة',
+  prevMultiYearLabel: 'السنوات الـ {count} السابقة',
+  nextMultiYearLabel: 'السنوات الـ {count} التالية',
+  switchToMonthViewLabel: 'التغيير إلى عرض الشهر',
+  switchToMultiYearViewLabel: 'اختر الشهر والسنة',
+  cancelBtnLabel: 'إلغاء',
+  setBtnLabel: 'تعيين',
+  rangeFromLabel: 'من',
+  rangeToLabel: 'إلى',
+  hour12AMLabel: 'ص',
+  hour12PMLabel: 'م'
+};
 
-// Spanish Labels
-@Injectable()
-export class SpanishIntl extends OwlDateTimeIntl {
-  override cancelBtnLabel = 'Cancelar';
-  override setBtnLabel = 'Aceptar';
-  override rangeFromLabel = 'Desde';
-  override rangeToLabel = 'Hasta';
-  override hour12AMLabel = 'AM';
-  override hour12PMLabel = 'PM';
-  override prevMonthLabel = 'Mes anterior';
-  override nextMonthLabel = 'Mes siguiente';
-  override prevYearLabel = 'Año anterior';
-  override nextYearLabel = 'Año siguiente';
-  override switchToMonthViewLabel = 'Cambiar a vista de mes';
-  override switchToMultiYearViewLabel = 'Elegir mes y año';
-}
+const FRENCH_LABELS: OwlDateTimeLabels = {
+  upSecondLabel: 'Ajouter une seconde',
+  downSecondLabel: 'Retirer une seconde',
+  upMinuteLabel: 'Ajouter une minute',
+  downMinuteLabel: 'Retirer une minute',
+  upHourLabel: 'Ajouter une heure',
+  downHourLabel: 'Retirer une heure',
+  hourInputLabel: 'Heure',
+  minuteInputLabel: 'Minute',
+  secondInputLabel: 'Seconde',
+  prevMonthLabel: 'Mois précédent',
+  nextMonthLabel: 'Mois suivant',
+  prevYearLabel: 'Année précédente',
+  nextYearLabel: 'Année suivante',
+  prevMultiYearLabel: '{count} années précédentes',
+  nextMultiYearLabel: '{count} années suivantes',
+  switchToMonthViewLabel: 'Passer à la vue du mois',
+  switchToMultiYearViewLabel: 'Choisir le mois et l\'année',
+  cancelBtnLabel: 'Annuler',
+  setBtnLabel: 'Valider',
+  rangeFromLabel: 'De',
+  rangeToLabel: 'À',
+  hour12AMLabel: 'AM',
+  hour12PMLabel: 'PM'
+};
 
-// Japanese Labels
-@Injectable()
-export class JapaneseIntl extends OwlDateTimeIntl {
-  override cancelBtnLabel = 'キャンセル';
-  override setBtnLabel = '設定';
-  override rangeFromLabel = '開始';
-  override rangeToLabel = '終了';
-  override hour12AMLabel = '午前';
-  override hour12PMLabel = '午後';
-  override prevMonthLabel = '前月';
-  override nextMonthLabel = '次月';
-  override prevYearLabel = '前年';
-  override nextYearLabel = '次年';
-  override switchToMonthViewLabel = '月表示に切り替え';
-  override switchToMultiYearViewLabel = '月と年を選択';
-}
+const GERMAN_LABELS: OwlDateTimeLabels = {
+  upSecondLabel: 'Eine Sekunde hinzufügen',
+  downSecondLabel: 'Eine Sekunde abziehen',
+  upMinuteLabel: 'Eine Minute hinzufügen',
+  downMinuteLabel: 'Eine Minute abziehen',
+  upHourLabel: 'Eine Stunde hinzufügen',
+  downHourLabel: 'Eine Stunde abziehen',
+  hourInputLabel: 'Stunde',
+  minuteInputLabel: 'Minute',
+  secondInputLabel: 'Sekunde',
+  prevMonthLabel: 'Vorheriger Monat',
+  nextMonthLabel: 'Nächster Monat',
+  prevYearLabel: 'Vorheriges Jahr',
+  nextYearLabel: 'Nächstes Jahr',
+  prevMultiYearLabel: 'Vorherige {count} Jahre',
+  nextMultiYearLabel: 'Nächste {count} Jahre',
+  switchToMonthViewLabel: 'Zur Monatsansicht wechseln',
+  switchToMultiYearViewLabel: 'Monat und Jahr wählen',
+  cancelBtnLabel: 'Abbrechen',
+  setBtnLabel: 'Bestätigen',
+  rangeFromLabel: 'Von',
+  rangeToLabel: 'Bis',
+  hour12AMLabel: 'AM',
+  hour12PMLabel: 'PM'
+};
+
+const SPANISH_LABELS: OwlDateTimeLabels = {
+  upSecondLabel: 'Añadir un segundo',
+  downSecondLabel: 'Quitar un segundo',
+  upMinuteLabel: 'Añadir un minuto',
+  downMinuteLabel: 'Quitar un minuto',
+  upHourLabel: 'Añadir una hora',
+  downHourLabel: 'Quitar una hora',
+  hourInputLabel: 'Hora',
+  minuteInputLabel: 'Minuto',
+  secondInputLabel: 'Segundo',
+  prevMonthLabel: 'Mes anterior',
+  nextMonthLabel: 'Mes siguiente',
+  prevYearLabel: 'Año anterior',
+  nextYearLabel: 'Año siguiente',
+  prevMultiYearLabel: '{count} años anteriores',
+  nextMultiYearLabel: '{count} años siguientes',
+  switchToMonthViewLabel: 'Cambiar a vista de mes',
+  switchToMultiYearViewLabel: 'Elegir mes y año',
+  cancelBtnLabel: 'Cancelar',
+  setBtnLabel: 'Aceptar',
+  rangeFromLabel: 'Desde',
+  rangeToLabel: 'Hasta',
+  hour12AMLabel: 'AM',
+  hour12PMLabel: 'PM'
+};
+
+const JAPANESE_LABELS: OwlDateTimeLabels = {
+  upSecondLabel: '1秒増やす',
+  downSecondLabel: '1秒減らす',
+  upMinuteLabel: '1分増やす',
+  downMinuteLabel: '1分減らす',
+  upHourLabel: '1時間増やす',
+  downHourLabel: '1時間減らす',
+  hourInputLabel: '時',
+  minuteInputLabel: '分',
+  secondInputLabel: '秒',
+  prevMonthLabel: '前月',
+  nextMonthLabel: '次月',
+  prevYearLabel: '前年',
+  nextYearLabel: '次年',
+  prevMultiYearLabel: '前の{count}年',
+  nextMultiYearLabel: '次の{count}年',
+  switchToMonthViewLabel: '月表示に切り替え',
+  switchToMultiYearViewLabel: '月と年を選択',
+  cancelBtnLabel: 'キャンセル',
+  setBtnLabel: '設定',
+  rangeFromLabel: '開始',
+  rangeToLabel: '終了',
+  hour12AMLabel: '午前',
+  hour12PMLabel: '午後'
+};
 
 interface LocaleOption {
   code: string;
   name: string;
   flag: string;
   direction: 'ltr' | 'rtl';
-  intl: typeof OwlDateTimeIntl;
+  labels: OwlDateTimeLabels;
 }
 
 /**
@@ -121,7 +172,6 @@ interface LocaleOption {
  */
 @Component({
   selector: 'app-localization',
-  standalone: true,
   imports: [
     FormsModule,
     DatePipe,
@@ -130,17 +180,10 @@ interface LocaleOption {
     OwlDateTimeInputDirective,
     OwlDateTimeInlineComponent
   ],
-  providers: [
-    ArabicIntl,
-    FrenchIntl,
-    GermanIntl,
-    SpanishIntl,
-    JapaneseIntl
-  ],
   template: `
     <div class="demo-container">
-      <h2>Localization & Internationalization</h2>
-      <p class="description">Multi-language support with translated labels and RTL (Right-to-Left) languages.</p>
+      <h2 class="demo-title">🌍 Localization & Internationalization</h2>
+      <p class="demo-description">Multi-language support with translated labels and RTL (Right-to-Left) languages.</p>
 
       <!-- Locale Selector -->
       <section class="demo-section locale-selector">
@@ -185,10 +228,11 @@ interface LocaleOption {
           }
         </p>
         <div class="input-group" [dir]="getCurrentDirection()">
-          <label [dir]="getCurrentDirection()">
+          <label for="localized-date" [dir]="getCurrentDirection()">
             {{ getDateLabel() }}
           </label>
           <input
+            id="localized-date"
             [(ngModel)]="localizedDate"
             [owlDateTime]="dt1"
             [owlDateTimeTrigger]="dt1"
@@ -211,10 +255,11 @@ interface LocaleOption {
           {{ getRangeHint() }}
         </p>
         <div class="input-group" [dir]="getCurrentDirection()">
-          <label [dir]="getCurrentDirection()">
+          <label for="localized-range" [dir]="getCurrentDirection()">
             {{ getRangeLabel() }}
           </label>
           <input
+            id="localized-range"
             [(ngModel)]="rangeDate"
             [selectMode]="'range'"
             [owlDateTime]="dt2"
@@ -222,16 +267,17 @@ interface LocaleOption {
             [dir]="getCurrentDirection()"
             [placeholder]="getRangePlaceholder()">
           <owl-date-time #dt2></owl-date-time>
-          @if (rangeDate() && rangeDate()[0]) {
+          @let range = rangeDate() ?? [];
+          @if (range[0]) {
             <div class="range-result" [dir]="getCurrentDirection()">
               <div class="range-item">
                 <span class="range-label">{{ getFromLabel() }}</span>
-                <span class="range-value">{{ rangeDate()[0] | date:'medium':'+0000':currentLocale() }}</span>
+                <span class="range-value">{{ range[0] | date:'medium':'+0000':currentLocale() }}</span>
               </div>
-              @if (rangeDate()[1]) {
+              @if (range[1]) {
                 <div class="range-item">
                   <span class="range-label">{{ getToLabel() }}</span>
-                  <span class="range-value">{{ rangeDate()[1] | date:'medium':'+0000':currentLocale() }}</span>
+                  <span class="range-value">{{ range[1] | date:'medium':'+0000':currentLocale() }}</span>
                 </div>
               }
             </div>
@@ -246,10 +292,11 @@ interface LocaleOption {
           {{ getTimeHint() }}
         </p>
         <div class="input-group" [dir]="getCurrentDirection()">
-          <label [dir]="getCurrentDirection()">
+          <label for="localized-date-time" [dir]="getCurrentDirection()">
             {{ getDateTimeLabel() }}
           </label>
           <input
+            id="localized-date-time"
             [(ngModel)]="dateTimeValue"
             [owlDateTime]="dt3"
             [owlDateTimeTrigger]="dt3"
@@ -298,35 +345,35 @@ interface LocaleOption {
         <div class="labels-table">
           <div class="label-row">
             <div class="label-key">Cancel Button:</div>
-            <div class="label-value">{{ getCurrentIntl().cancelBtnLabel }}</div>
+            <div class="label-value">{{ currentLabels().cancelBtnLabel }}</div>
           </div>
           <div class="label-row">
             <div class="label-key">Set Button:</div>
-            <div class="label-value">{{ getCurrentIntl().setBtnLabel }}</div>
+            <div class="label-value">{{ currentLabels().setBtnLabel }}</div>
           </div>
           <div class="label-row">
             <div class="label-key">Range From:</div>
-            <div class="label-value">{{ getCurrentIntl().rangeFromLabel }}</div>
+            <div class="label-value">{{ currentLabels().rangeFromLabel }}</div>
           </div>
           <div class="label-row">
             <div class="label-key">Range To:</div>
-            <div class="label-value">{{ getCurrentIntl().rangeToLabel }}</div>
+            <div class="label-value">{{ currentLabels().rangeToLabel }}</div>
           </div>
           <div class="label-row">
             <div class="label-key">AM Label:</div>
-            <div class="label-value">{{ getCurrentIntl().hour12AMLabel }}</div>
+            <div class="label-value">{{ currentLabels().hour12AMLabel }}</div>
           </div>
           <div class="label-row">
             <div class="label-key">PM Label:</div>
-            <div class="label-value">{{ getCurrentIntl().hour12PMLabel }}</div>
+            <div class="label-value">{{ currentLabels().hour12PMLabel }}</div>
           </div>
           <div class="label-row">
             <div class="label-key">Previous Month:</div>
-            <div class="label-value">{{ getCurrentIntl().prevMonthLabel }}</div>
+            <div class="label-value">{{ currentLabels().prevMonthLabel }}</div>
           </div>
           <div class="label-row">
             <div class="label-key">Next Month:</div>
-            <div class="label-value">{{ getCurrentIntl().nextMonthLabel }}</div>
+            <div class="label-value">{{ currentLabels().nextMonthLabel }}</div>
           </div>
         </div>
       </section>
@@ -337,19 +384,26 @@ interface LocaleOption {
 
         <div class="config-card">
           <h4>Step 1: Create Custom Label Class</h4>
-          <pre><code>import &#123; Injectable &#125; from '&#64;angular/core';
-import &#123; OwlDateTimeIntl &#125; from '&#64;dintecom/ngx-datetime-picker';
+          <pre><code>import &#123; Injectable, signal &#125; from '&#64;angular/core';
+import &#123; OwlDateTimeIntl, OWL_DATE_TIME_DEFAULT_LABELS &#125; from '&#64;dintecom/ngx-datetime-picker';
 
 &#64;Injectable()
 export class FrenchIntl extends OwlDateTimeIntl &#123;
-  override cancelBtnLabel = 'Annuler';
-  override setBtnLabel = 'Valider';
-  override rangeFromLabel = 'De';
-  override rangeToLabel = 'À';
-  override prevMonthLabel = 'Mois précédent';
-  override nextMonthLabel = 'Mois suivant';
-  // ... other labels
-&#125;</code></pre>
+  override readonly labels = signal(&#123;
+    ...OWL_DATE_TIME_DEFAULT_LABELS,
+    cancelBtnLabel: 'Annuler',
+    setBtnLabel: 'Valider',
+    rangeFromLabel: 'De',
+    rangeToLabel: 'À',
+    prevMonthLabel: 'Mois précédent',
+    nextMonthLabel: 'Mois suivant',
+    // ... other labels
+  &#125;);
+&#125;
+
+// Or change the labels while the application runs: they are a signal,
+// the pickers show the new ones at once
+inject(OwlDateTimeIntl).labels.update(labels => (&#123; ...labels, cancelBtnLabel: 'Annuler' &#125;));</code></pre>
         </div>
 
         <div class="config-card">
@@ -364,7 +418,6 @@ export class FrenchIntl extends OwlDateTimeIntl &#123;
 // Or globally in main.ts
 bootstrapApplication(AppComponent, &#123;
   providers: [
-    provideOwlDateTime(),
     provideOwlNativeDateTime(),
     &#123; provide: OwlDateTimeIntl, useClass: FrenchIntl &#125;
   ]
@@ -408,18 +461,6 @@ registerLocaleData(localeFr, 'fr');
       padding: 2rem;
       max-width: 1200px;
       margin: 0 auto;
-    }
-
-    h2 {
-      color: #1976d2;
-      margin-bottom: 0.5rem;
-      font-size: 2rem;
-    }
-
-    .description {
-      color: #666;
-      margin-bottom: 2rem;
-      font-size: 1rem;
     }
 
     .demo-section {
@@ -682,7 +723,8 @@ registerLocaleData(localeFr, 'fr');
       line-height: 1.6;
     }
 
-    code {
+    /* Inline code: the code blocks in pre have their own style */
+    :not(pre) > code {
       background: #fff3e0;
       padding: 0.2rem 0.4rem;
       border-radius: 3px;
@@ -736,20 +778,18 @@ export class LocalizationComponent {
   comparisonDate2 = signal<Date | null>(new Date());
 
   locales: LocaleOption[] = [
-    { code: 'en-US', name: 'English (US)', flag: '🇺🇸', direction: 'ltr', intl: OwlDateTimeIntl },
-    { code: 'ar', name: 'العربية (Arabic)', flag: '🇸🇦', direction: 'rtl', intl: ArabicIntl },
-    { code: 'fr', name: 'Français (French)', flag: '🇫🇷', direction: 'ltr', intl: FrenchIntl },
-    { code: 'de', name: 'Deutsch (German)', flag: '🇩🇪', direction: 'ltr', intl: GermanIntl },
-    { code: 'es', name: 'Español (Spanish)', flag: '🇪🇸', direction: 'ltr', intl: SpanishIntl },
-    { code: 'ja', name: '日本語 (Japanese)', flag: '🇯🇵', direction: 'ltr', intl: JapaneseIntl }
+    { code: 'en-US', name: 'English (US)', flag: '🇺🇸', direction: 'ltr', labels: ENGLISH_LABELS },
+    { code: 'ar', name: 'العربية (Arabic)', flag: '🇸🇦', direction: 'rtl', labels: ARABIC_LABELS },
+    { code: 'fr', name: 'Français (French)', flag: '🇫🇷', direction: 'ltr', labels: FRENCH_LABELS },
+    { code: 'de', name: 'Deutsch (German)', flag: '🇩🇪', direction: 'ltr', labels: GERMAN_LABELS },
+    { code: 'es', name: 'Español (Spanish)', flag: '🇪🇸', direction: 'ltr', labels: SPANISH_LABELS },
+    { code: 'ja', name: '日本語 (Japanese)', flag: '🇯🇵', direction: 'ltr', labels: JAPANESE_LABELS }
   ];
 
-  private arabicIntl = new ArabicIntl();
-  private frenchIntl = new FrenchIntl();
-  private germanIntl = new GermanIntl();
-  private spanishIntl = new SpanishIntl();
-  private japaneseIntl = new JapaneseIntl();
-  private englishIntl = new OwlDateTimeIntl();
+  /** The labels of the current language */
+  readonly currentLabels = computed(
+    () => (this.locales.find(l => l.code === this.currentLocale()) ?? this.locales[0]).labels
+  );
 
   changeLocale(localeCode: string) {
     this.currentLocale.set(localeCode);
@@ -757,34 +797,8 @@ export class LocalizationComponent {
     // Update DateTimeAdapter locale
     this.dateAdapter.setLocale(localeCode);
 
-    // Update OwlDateTimeIntl labels based on selected locale
-    const newIntl = this.getIntlForLocale(localeCode);
-    this.intl.cancelBtnLabel = newIntl.cancelBtnLabel;
-    this.intl.setBtnLabel = newIntl.setBtnLabel;
-    this.intl.rangeFromLabel = newIntl.rangeFromLabel;
-    this.intl.rangeToLabel = newIntl.rangeToLabel;
-    this.intl.hour12AMLabel = newIntl.hour12AMLabel;
-    this.intl.hour12PMLabel = newIntl.hour12PMLabel;
-    this.intl.prevMonthLabel = newIntl.prevMonthLabel;
-    this.intl.nextMonthLabel = newIntl.nextMonthLabel;
-    this.intl.prevYearLabel = newIntl.prevYearLabel;
-    this.intl.nextYearLabel = newIntl.nextYearLabel;
-    this.intl.switchToMonthViewLabel = newIntl.switchToMonthViewLabel;
-    this.intl.switchToMultiYearViewLabel = newIntl.switchToMultiYearViewLabel;
-
-    // Notify that labels changed
-    this.intl.changes.next();
-  }
-
-  private getIntlForLocale(localeCode: string): OwlDateTimeIntl {
-    switch (localeCode) {
-      case 'ar': return this.arabicIntl;
-      case 'fr': return this.frenchIntl;
-      case 'de': return this.germanIntl;
-      case 'es': return this.spanishIntl;
-      case 'ja': return this.japaneseIntl;
-      default: return this.englishIntl;
-    }
+    // The labels are signals: the pickers show the new ones at once
+    this.intl.labels.set(this.currentLabels());
   }
 
   getCurrentDirection(): 'ltr' | 'rtl' {
@@ -795,10 +809,6 @@ export class LocalizationComponent {
   getCurrentLocaleName(): string {
     const locale = this.locales.find(l => l.code === this.currentLocale());
     return locale?.name || 'English (US)';
-  }
-
-  getCurrentIntl(): OwlDateTimeIntl {
-    return this.getIntlForLocale(this.currentLocale());
   }
 
   getDateLabel(): string {
@@ -874,11 +884,11 @@ export class LocalizationComponent {
   }
 
   getFromLabel(): string {
-    return this.getCurrentIntl().rangeFromLabel;
+    return this.currentLabels().rangeFromLabel;
   }
 
   getToLabel(): string {
-    return this.getCurrentIntl().rangeToLabel;
+    return this.currentLabels().rangeToLabel;
   }
 
   getDateTimeLabel(): string {

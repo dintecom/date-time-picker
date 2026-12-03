@@ -1,9 +1,6 @@
-/**
- * calendar-body.component.spec
- */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CalendarCell, OwlCalendarBodyComponent } from './calendar-body.component';
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 
 describe('OwlCalendarBodyComponent', () => {
@@ -46,17 +43,16 @@ describe('OwlCalendarBodyComponent', () => {
         it('should highlight today', () => {
             const todayCell = calendarBodyNativeElement.querySelector('.owl-dt-calendar-cell-today');
             expect(todayCell).not.toBeNull();
-            expect(todayCell.innerHTML.trim()).toBe('3');
+            expect(todayCell!.innerHTML.trim()).toBe('3');
         });
 
         it('should highlight selected', () => {
             const selectedCell = calendarBodyNativeElement.querySelector('.owl-dt-calendar-cell-selected');
             expect(selectedCell).not.toBeNull();
-            expect(selectedCell.innerHTML.trim()).toBe('4');
+            expect(selectedCell!.innerHTML.trim()).toBe('4');
         });
 
         it('cell should be selected on click', () => {
-            vi.spyOn(testComponent, 'handleSelect').mockImplementation(() => {});
             expect(testComponent.handleSelect).not.toHaveBeenCalled();
             const todayElement =
                 calendarBodyNativeElement.querySelector('.owl-dt-calendar-cell-today') as HTMLElement;
@@ -91,26 +87,23 @@ describe('OwlCalendarBodyComponent', () => {
 });
 
 @Component({
-    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [OwlCalendarBodyComponent],
     template: `
         <table owl-date-time-calendar-body
-               [rows]="rows"
-               [todayValue]="todayValue"
-               [selectedValues]="selectedValues"
+               [rows]="rows()"
+               [todayValue]="todayValue()"
+               [selectedValues]="selectedValues()"
                [selectMode]="'single'"
-               [activeCell]="activeCell"
-               (select)="handleSelect()">
+               [activeCell]="activeCell()"
+               (selectedValueChange)="handleSelect()">
         </table>`
 })
 class StandardCalendarBodyComponent {
-    rows = [[1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 12, 13, 14]].map(r => r.map(createCell));
-    todayValue = 3;
-    selectedValues = [4];
-    activeCell = 10;
-
-    handleSelect() {
-    }
+    readonly rows = signal([[1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 12, 13, 14]].map(r => r.map(createCell)));
+    readonly todayValue = signal(3);
+    readonly selectedValues = signal([4]);
+    readonly activeCell = signal(10);
+    readonly handleSelect = vi.fn();
 }
 
 function createCell( value: number ) {

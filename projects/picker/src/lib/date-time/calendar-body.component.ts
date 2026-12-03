@@ -1,19 +1,15 @@
-/**
- * calendar-body.component
- */
-
-import { ChangeDetectionStrategy, Component, ElementRef, OnInit, afterNextRender, inject, input, output, Injector } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, input, output } from '@angular/core';
 import { SelectMode } from './date-time.class';
-import { NgClass } from '@angular/common';
 
+/** A cell of a calendar view: a day, a month or a year */
 export class CalendarCell {
     constructor(
         public value: number,
         public displayValue: string,
         public ariaLabel: string,
         public enabled: boolean,
-        public out: boolean = false,
-        public cellClass: string = ''
+        public out = false,
+        public cellClass = ''
     ) {}
 }
 
@@ -21,153 +17,83 @@ export class CalendarCell {
     selector: '[owl-date-time-calendar-body]',
     exportAs: 'owlDateTimeCalendarBody',
     templateUrl: './calendar-body.component.html',
-    styleUrls: ['./calendar-body.component.scss'],
     host: {
-        '[class.owl-dt-calendar-body]': 'owlDTCalendarBodyClass'
-    },
-    preserveWhitespaces: false,
-    changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NgClass]
+        class: 'owl-dt-calendar-body'
+    }
 })
-export class OwlCalendarBodyComponent implements OnInit {
-    private elmRef = inject(ElementRef);
-    private injector = inject(Injector);
+export class OwlCalendarBodyComponent {
+    private readonly elmRef = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly injector = inject(Injector);
 
-    /**
-     * The cell number of the active cell in the table.
-     */
+    /** The cell number of the active cell in the table. */
     readonly activeCell = input(0);
 
-    /**
-     * The cells to display in the table.
-     * */
-    readonly rows = input<CalendarCell[][]>(undefined);
+    /** The cells to display in the table. */
+    readonly rows = input<CalendarCell[][]>([]);
 
-    /**
-     * The number of columns in the table.
-     * */
+    /** The number of columns in the table. */
     readonly numCols = input(7);
 
-    /**
-     * The ratio (width / height) to use for the cells in the table.
-     */
+    /** The ratio (width / height) to use for the cells in the table. */
     readonly cellRatio = input(1);
 
-    /**
-     * The value in the table that corresponds to today.
-     * */
-    readonly todayValue = input<number>(undefined);
+    /** The value in the table that corresponds to today. */
+    readonly todayValue = input<number | null>(null);
 
-    /**
-     * The value in the table that is currently selected.
-     * */
-    readonly selectedValues = input<number[]>(undefined);
+    /** The values in the table that are selected: one in the single mode, 'from' and 'to' in the range modes. */
+    readonly selectedValues = input<(number | null)[]>([]);
 
-    /**
-     * Current picker select mode
-     */
-    readonly selectMode = input<SelectMode>(undefined);
+    /** The select mode of the picker */
+    readonly selectMode = input<SelectMode>('single');
 
-    /**
-     * Emit when a calendar cell is selected
-     * */
-    public readonly select = output<CalendarCell>();
+    /** Emits when a calendar cell is selected */
+    readonly selectedValueChange = output<CalendarCell>();
 
-    get owlDTCalendarBodyClass(): boolean {
-        return true;
+    selectCell(cell: CalendarCell): void {
+        this.selectedValueChange.emit(cell);
     }
 
-    get isInSingleMode(): boolean {
-        return this.selectMode() === 'single';
+    isActiveCell(rowIndex: number, colIndex: number): boolean {
+        return rowIndex * this.numCols() + colIndex === this.activeCell();
     }
 
-    get isInRangeMode(): boolean {
-        const selectMode = this.selectMode();
-        return (
-            selectMode === 'range' ||
-            selectMode === 'rangeFrom' ||
-            selectMode === 'rangeTo'
+    isSelected(value: number): boolean {
+        const [from, to] = this.selectedValues();
+        return value === from || (this.isInRangeMode && value === to);
+    }
+
+    /** Whether the cell is in the selected range, its ends included */
+    isInRange(value: number): boolean {
+        if (!this.isInRangeMode) {
+            return false;
+        }
+        const [from, to] = this.selectedValues();
+        return this.hasValue(from) && this.hasValue(to)
+            ? value >= from && value <= to
+            : value === from || value === to;
+    }
+
+    isRangeFrom(value: number): boolean {
+        return this.isInRangeMode && value === this.selectedValues()[0];
+    }
+
+    isRangeTo(value: number): boolean {
+        return this.isInRangeMode && value === this.selectedValues()[1];
+    }
+
+    /** Moves the focus to the active cell after the next render: the cell may not be there yet */
+    focusActiveCell(): void {
+        afterNextRender(
+            () => this.elmRef.nativeElement.querySelector<HTMLElement>('.owl-dt-calendar-cell-active')?.focus(),
+            { injector: this.injector }
         );
     }
 
-    public ngOnInit() {}
-
-    public selectCell(cell: CalendarCell): void {
-        this.select.emit(cell);
+    private get isInRangeMode(): boolean {
+        return this.selectMode() !== 'single';
     }
 
-    public isActiveCell(rowIndex: number, colIndex: number): boolean {
-        const cellNumber = rowIndex * this.numCols() + colIndex;
-        return cellNumber === this.activeCell();
-    }
-
-    /**
-     * Check if the cell is selected
-     */
-    public isSelected(value: number): boolean {
-        const selectedValues = this.selectedValues();
-        if (!selectedValues || selectedValues.length === 0) {
-            return false;
-        }
-
-        if (this.isInSingleMode) {
-            return value === selectedValues[0];
-        }
-
-        if (this.isInRangeMode) {
-            const fromValue = selectedValues[0];
-            const toValue = selectedValues[1];
-
-            return value === fromValue || value === toValue;
-        }
-    }
-
-    /**
-     * Check if the cell in the range
-     * */
-    public isInRange(value: number): boolean {
-        if (this.isInRangeMode) {
-            const fromValue = this.selectedValues()[0];
-            const toValue = this.selectedValues()[1];
-
-            if (fromValue !== null && toValue !== null) {
-                return value >= fromValue && value <= toValue;
-            } else {
-                return value === fromValue || value === toValue;
-            }
-        }
-    }
-
-    /**
-     * Check if the cell is the range from
-     * */
-    public isRangeFrom(value: number): boolean {
-        if (this.isInRangeMode) {
-            const fromValue = this.selectedValues()[0];
-            return fromValue !== null && value === fromValue;
-        }
-    }
-
-    /**
-     * Check if the cell is the range to
-     * */
-    public isRangeTo(value: number): boolean {
-        if (this.isInRangeMode) {
-            const toValue = this.selectedValues()[1];
-            return toValue !== null && value === toValue;
-        }
-    }
-
-    /**
-     * Focus to a active cell
-     * */
-    public focusActiveCell(): void {
-        afterNextRender(() => {
-            const activeCell = this.elmRef.nativeElement
-                .querySelector('.owl-dt-calendar-cell-active');
-            if (activeCell) {
-                activeCell.focus();
-            }
-        }, { injector: this.injector });
+    private hasValue(value: number | null | undefined): value is number {
+        return value !== null && value !== undefined;
     }
 }

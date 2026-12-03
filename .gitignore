@@ -38,6 +38,8 @@ yarn-error.log
 testem.log
 /typings
 __screenshots__/
+/.vitest
+/.vitest-attachments
 
 # System files
 .DS_Store

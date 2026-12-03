@@ -11,7 +11,7 @@ import {
 interface EventLog {
   timestamp: Date;
   event: string;
-  data: any;
+  data: unknown;
 }
 
 /**
@@ -20,7 +20,6 @@ interface EventLog {
  */
 @Component({
   selector: 'app-events-callbacks',
-  standalone: true,
   imports: [
     FormsModule,
     DatePipe,
@@ -30,8 +29,8 @@ interface EventLog {
   ],
   template: `
     <div class="demo-container">
-      <h2>Events & Callbacks</h2>
-      <p class="description">Monitor and respond to picker events in real-time.</p>
+      <h2 class="demo-title">📡 Events & Callbacks</h2>
+      <p class="demo-description">Monitor and respond to picker events in real-time.</p>
 
       <!-- Main Picker with All Events -->
       <section class="demo-section">
@@ -48,6 +47,7 @@ interface EventLog {
             #dt1
             (beforePickerOpen)="onBeforeOpen()"
             (afterPickerOpen)="onAfterOpen()"
+            (beforePickerClose)="onBeforeClose()"
             (afterPickerClosed)="onAfterClosed($event)"
             (yearSelected)="onYearSelected($event)"
             (monthSelected)="onMonthSelected($event)"
@@ -144,6 +144,11 @@ interface EventLog {
             <div class="lifecycle-label">afterPickerOpen</div>
             <div class="lifecycle-status">{{ isOpen() ? 'Active' : 'Inactive' }}</div>
           </div>
+          <div class="lifecycle-item" [class.active]="isClosing()">
+            <div class="lifecycle-icon">⌛</div>
+            <div class="lifecycle-label">beforePickerClose</div>
+            <div class="lifecycle-status">{{ isClosing() ? 'Active' : 'Inactive' }}</div>
+          </div>
           <div class="lifecycle-item" [class.active]="isClosed()">
             <div class="lifecycle-icon">🔒</div>
             <div class="lifecycle-label">afterPickerClosed</div>
@@ -158,18 +163,6 @@ interface EventLog {
       padding: 2rem;
       max-width: 900px;
       margin: 0 auto;
-    }
-
-    h2 {
-      color: #1976d2;
-      margin-bottom: 0.5rem;
-      font-size: 2rem;
-    }
-
-    .description {
-      color: #666;
-      margin-bottom: 2rem;
-      font-size: 1rem;
     }
 
     .demo-section {
@@ -301,6 +294,11 @@ interface EventLog {
       border-color: #4caf50;
     }
 
+    .log-entry.event-beforePickerClose {
+      background: #ede7f6;
+      border-color: #673ab7;
+    }
+
     .log-entry.event-afterPickerClosed {
       background: #fce4ec;
       border-color: #e91e63;
@@ -356,7 +354,7 @@ interface EventLog {
 
     .lifecycle-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
       gap: 1rem;
       margin-top: 1rem;
     }
@@ -413,9 +411,10 @@ export class EventsCallbacksComponent {
 
   isOpening = signal(false);
   isOpen = signal(false);
+  isClosing = signal(false);
   isClosed = signal(false);
 
-  private addLog(event: string, data: any) {
+  private addLog(event: string, data: unknown) {
     const newLog: EventLog = {
       timestamp: new Date(),
       event,
@@ -437,7 +436,13 @@ export class EventsCallbacksComponent {
     this.addLog('afterPickerOpen', null);
   }
 
-  onAfterClosed(data: any) {
+  onBeforeClose() {
+    this.isClosing.set(true);
+    this.addLog('beforePickerClose', null);
+    setTimeout(() => this.isClosing.set(false), 1000);
+  }
+
+  onAfterClosed(data: unknown) {
     this.isOpen.set(false);
     this.isClosed.set(true);
     this.addLog('afterPickerClosed', data);
@@ -468,7 +473,7 @@ export class EventsCallbacksComponent {
     this.eventLogs.set([]);
   }
 
-  formatData(data: any): string {
+  formatData(data: unknown): string {
     if (!data) return '—';
     if (data instanceof Date) {
       return data.toLocaleString();

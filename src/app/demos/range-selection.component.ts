@@ -13,7 +13,6 @@ import {
  */
 @Component({
   selector: 'app-range-selection',
-  standalone: true,
     imports: [
         FormsModule,
         DatePipe,
@@ -24,8 +23,8 @@ import {
     ],
   template: `
     <div class="demo-container">
-      <h2>Range Selection</h2>
-      <p class="description">Select date ranges for bookings, reports, and more.</p>
+      <h2 class="demo-title">📊 Range Selection</h2>
+      <p class="demo-description">Select date ranges for bookings, reports, and more.</p>
 
       <!-- Full Range -->
       <section class="demo-section">
@@ -180,18 +179,6 @@ import {
       padding: 2rem;
       max-width: 800px;
       margin: 0 auto;
-    }
-
-    h2 {
-      color: #1976d2;
-      margin-bottom: 0.5rem;
-      font-size: 2rem;
-    }
-
-    .description {
-      color: #666;
-      margin-bottom: 2rem;
-      font-size: 1rem;
     }
 
     .demo-section {

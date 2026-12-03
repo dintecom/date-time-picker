@@ -3,14 +3,10 @@
 {
   "compileOnSave": false,
   "compilerOptions": {
-    "strict": false,
-    "noImplicitOverride": false,
-    "noPropertyAccessFromIndexSignature": false,
-    "noImplicitReturns": false,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
-    "paths": {
-      "picker": ["./dist/picker"]
-    },
     "skipLibCheck": true,
     "isolatedModules": true,
     "experimentalDecorators": true,

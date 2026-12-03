@@ -9,7 +9,8 @@ If you need support for other Angular version, see _Breaking Changes_ below.
 
 ## Breaking Changes
 
--   Version 22.x.x is the official release for Angular 22 and it also supports Angular 21.
+-   The modules (`OwlDateTimeModule`, `OwlNativeDateTimeModule`, `OwlUnixTimestampDateTimeModule`) are removed, the inputs are signal inputs and the options are set with `provideOwlDateTime`. See [MIGRATION_GUIDE.md](MIGRATION_GUIDE.md).
+-   Version 22.3.0 and later needs Angular 22. The earlier 22.x.x versions also support Angular 21.
 -   Version 21.x.x is the official release for Angular 21 and it also supports Angular 20.
 -   Version 20.x.x is the official release for Angular 20 and it also supports Angular 19.
 -   Version 19.x.x >= no longer supports ng 18. If you need ng 18 support, stick with version 18.x.x.
@@ -45,32 +46,27 @@ This picker is responsive design, so feel free to try it in your desktops, table
     ```
     (If you already import Angular Material's theme, the CDK overlay styles are included and you only need the picker styles.)
 
-4.  **Configure animations (required)** - see [Animation section](#animation) below for details.
 
-### Standalone App Configuration (Recommended)
+### Application configuration
 
-Add provider functions to your application config in `main.ts`:
+A date adapter is the only provider the library needs. Add it to the application config:
 
 ```typescript
 import { bootstrapApplication } from '@angular/platform-browser';
-import { provideAnimations } from '@angular/platform-browser/animations';
-import {
-  provideOwlDateTime,
-  provideOwlNativeDateTime
-} from '@dintecom/ngx-datetime-picker';
+import { provideOwlNativeDateTime } from '@dintecom/ngx-datetime-picker';
 import { AppComponent } from './app/app.component';
 
 bootstrapApplication(AppComponent, {
   providers: [
-    provideAnimations(),
-    provideOwlDateTime(),
     provideOwlNativeDateTime(),
     //...
   ]
 });
 ```
 
-Then in your component, import the picker components:
+To change the options of the pickers, add `provideOwlDateTime({...})`, see [Global options](#global-options).
+
+Then import the components and directives where they are used:
 
 ```typescript
 import { Component } from '@angular/core';
@@ -83,7 +79,6 @@ import {
 
 @Component({
   selector: 'app-example',
-  standalone: true,
   imports: [
     FormsModule,
     OwlDateTimeComponent,
@@ -104,32 +99,8 @@ export class ExampleComponent {
 }
 ```
 
-### NgModule Configuration (Legacy)
-
-Add **OwlDateTimeModule** and **OwlNativeDateTimeModule** to your **@NgModule**:
-
-```typescript
-import { NgModule } from '@angular/core';
-import { BrowserModule } from '@angular/platform-browser';
-import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
-import { MyTestApp } from './my-test-app';
-import {
-  OwlDateTimeModule,
-  OwlNativeDateTimeModule
-} from '@dintecom/ngx-datetime-picker';
-
-@NgModule({
-    imports: [
-      BrowserModule,
-      BrowserAnimationsModule,
-      OwlDateTimeModule,
-      OwlNativeDateTimeModule
-    ],
-    declarations: [MyTestApp],
-    bootstrap: [MyTestApp],
-})
-export class MyTestAppModule {}
-```
+An NgModule application adds the same providers to the `providers` of its module and imports the components
+and directives into the modules that declare the components using them.
 
 ### Basic Usage
 
@@ -151,86 +122,57 @@ With a separate trigger button:
 The examples above are quite basic. The picker has much more features,
 and you could learn more about those from [demo page](https://danielykpan.github.io/date-time-picker/).
 
-### For Standalone Applications (Recommended)
-
-In your `main.ts` or application config, use `provideAnimations()`:
+The inputs of the components and directives are signal inputs, and so is their state read from the code:
 
 ```typescript
-import { bootstrapApplication } from '@angular/platform-browser';
-import { provideAnimations } from '@angular/platform-browser/animations';
-import { AppComponent } from './app/app.component';
+readonly picker = viewChild.required<OwlDateTimeComponent<Date>>('dt1');
+readonly input = viewChild.required(OwlDateTimeInputDirective);
 
-bootstrapApplication(AppComponent, {
-  providers: [
-    provideAnimations(),
-    //...
-  ]
-});
+isOpen = computed(() => this.picker().isOpen());
+value = computed(() => this.input().currentValue());
 ```
 
-If you prefer to disable animation effects, use `provideNoopAnimations()` instead:
+### Animation
 
-```typescript
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
+The picker animates its container with `animate.enter` of Angular and the Web Animations API, no animation
+providers are needed. The popup and the dialog play the leave animation before they are removed, between
+`beforePickerClose` and `afterPickerClosed`. The durations are CSS variables of the container:
+`--container-enter-animation-duration` and `--container-leave-animation-duration`, `0` turns the animation off.
 
-bootstrapApplication(AppComponent, {
-  providers: [
-    provideNoopAnimations(),
-    //...
-  ]
-});
-```
-
-### For NgModule-based Applications (Legacy)
-
-Import `BrowserAnimationsModule` in your app module:
-
+Where the animations of Angular are disabled, as in a `TestBed` by default, the picker opens and closes at once:
+`beforePickerOpen` and `afterPickerOpen` come one after the other in the first render of the container,
+`close()` removes the popup or the dialog and emits `afterPickerClosed` before it returns.
+So the tests of an application wait for the picker with `await fixture.whenStable()`, no timers are needed.
 
 ## Zoneless Support
 
-This library fully supports Angular's **zoneless mode** (experimental in Angular 18+). You can run your application without zone.js for improved performance and reduced bundle size.
+The library does not need zone.js: its components are `OnPush` and keep their state in signals.
+An Angular application runs without zone.js by default, and the library works the same in an application
+that has `provideZoneChangeDetection()`.
 
-### Enabling Zoneless Mode
-
-In your `main.ts`:
-
-```typescript
-import { bootstrapApplication } from '@angular/platform-browser';
-import { provideExperimentalZonelessChangeDetection } from '@angular/core';
-import { provideAnimations } from '@angular/platform-browser/animations';
-import {
-  provideOwlDateTime,
-  provideOwlNativeDateTime
-} from '@dintecom/ngx-datetime-picker';
-import { AppComponent } from './app/app.component';
-
-bootstrapApplication(AppComponent, {
-  providers: [
-    provideExperimentalZonelessChangeDetection(), // Enable zoneless mode
-    provideAnimations(),
-    provideOwlDateTime(),
-    provideOwlNativeDateTime(),
-    //...
-  ]
-});
-```
-
-### Benefits of Zoneless Mode
-
-- **Better Performance**: Eliminates zone.js overhead and monkey-patching
-- **Smaller Bundle Size**: Removes zone.js dependency (~15KB)
-- **Predictable Change Detection**: Explicit control over when change detection runs
-- **Modern Architecture**: Aligns with Angular's future direction
-
-The date-time picker will work seamlessly in both zoned and zoneless applications without any code changes.
 ## Choose a date implementation
 
 The date-time picker was built to be date implementation agnostic.
 Developers need to make sure to provide the appropriate pieces for the picker to work with their chosen implementation.
-There are two pre-made modules, users need to import one of them or build your own one (learn more about this from [here](https://danielykpan.github.io/date-time-picker/#locale-formats)).
+There are two pre-made adapters, provide one of them or build your own one (learn more about this from [here](https://danielykpan.github.io/date-time-picker/#locale-formats)).
 
--   `OwlNativeDateTimeModule` - support for native JavaScript Date object
--   `OwlUnixTimestampDateTimeModule` - support for milliseconds since Epoch (number)
+-   `provideOwlNativeDateTime(formats?)` - support for native JavaScript Date object
+-   `provideOwlUnixTimestampDateTime(formats?)` - support for milliseconds since Epoch (number)
+
+Both work on any level: in the application config, in the `providers` of a route and of a component.
+
+The formats are optional and partial: the ones given replace the default ones of the adapter
+(`OWL_NATIVE_DATE_TIME_FORMATS`, `OWL_UNIX_TIMESTAMP_DATE_TIME_FORMATS`), the others stay.
+Each adapter has its own type of the formats, `OwlNativeDateTimeFormats` and `OwlUnixTimestampDateTimeFormats`:
+a format of these adapters is `Intl.DateTimeFormatOptions`.
+
+```typescript
+provideOwlNativeDateTime({
+  datePickerInput: { year: 'numeric', month: 'short', day: 'numeric' }
+})
+```
+
+An adapter of another package types its formats with `OwlDateTimeFormats<TDisplay, TParse>`.
 
 ##### Date/Time Adapter Extensions
 
@@ -246,123 +188,227 @@ There are two pre-made modules, users need to import one of them or build your o
 
 ## Properties for `owl-date-time`
 
-| Name                | Type                          | Required | Default               | Description                                                                                                                                  |
-| :------------------ | :---------------------------- | :------- | :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pickerType`        | `both`, `calendar`, `timer`   | Optional | `both`                | Set the type of the dateTime picker. `both`: show both calendar and timer, `calendar`: only show calendar, `timer`: only show timer.         |
-| `pickerMode`        | `popup`, `dialog`             | Optional | `popup`               | The style the picker would open as.                                                                                                          |
-| `startView`         | `month`, `year`, `multi-year` | Optional | `month`               | The view that the calendar should start in.                                                                                                  |
-| `yearOnly`          | boolean                       | Optional | `false`               | Restricts the calendar to only show the year and multi-year views for month selection.                                                       |
-| `showCalendarWeeks` | boolean                       | Optional | `false`               | Whether to show calendar weeks in the calendar.                                                                                              |
-| `multiyearOnly`     | boolean                       | Optional | `false`               | Restricts the calendar to only show the multi-year view for year selection.                                                                  |
-| `startAt`           | T/null                        | Optional | `null`                | The moment to open the picker to initially.                                                                                                  |
-| `endAt`             | T/null                        | Optional | `null`                | The the default selected time for range calendar end time                                                                                    |
-| `firstDayOfWeek`    | number                        | Optional | `0`                   | Set the first day of week. Valid value is from 0 to 6. 0: Sunday - 6: Saturday                                                               |
-| `showSecondsTimer`  | boolean                       | Optional | `false`               | When specify it to true, it would show a timer to configure the second's value                                                               |
-| `hideOtherMonths`   | boolean                       | Optional | `false`               | Whether to hide dates in other months at the start or end of the current month                                                               |
-| `hour12Timer`       | boolean                       | Optional | `false`               | When specify it to true, the timer would be in hour12 format mode                                                                            |
-| `stepHour`          | number                        | Optional | `1`                   | Hours to change per step.                                                                                                                    |
-| `stepMinute`        | number                        | Optional | `1`                   | Minutes to change per step.                                                                                                                  |
-| `stepSecond`        | number                        | Optional | `1`                   | Seconds to change per step.                                                                                                                  |
-| `wrapTimer`         | boolean                       | Optional | `false`               | The hour, minute and second boxes go from the max to the min and back (59 → 0) instead of carrying over to the next hour or day. Global option. |
-| `timerInputDebounce` | number                        | Optional | `750`                 | Milliseconds the hour, minute and second boxes wait after typing before applying the value, `0` applies it at once. Global option.           |
-| `scrollStrategy`    | ScrollStrategy                | Optional | `BlockScrollStrategy` | Define the scroll strategy when the picker is open. Learn more this from https://material.angular.io/cdk/overlay/overview#scroll-strategies. |
-| `lazyValidation`    | boolean                       | Optional | `false`               | Range mode: correct an inverted range only on "Set" or when the other end is activated, not on every change. Global option.                  |
-| `disabled`          | boolean                       | Optional | `false`               | When specify to true, it would disable the picker.                                                                                           |
-| `backdropClass`     | string/string[]               | Optional | `null`                | Custom class for the picker backdrop.                                                                                                        |
-| `panelClass`        | string/string[]               | Optional | `null`                | Custom class for the picker overlay panel.                                                                                                   |
+The default of an input marked **global** comes from the [global options](#global-options).
+
+| Name                 | Type                          | Default               | Description                                                                                                                                  |
+| :------------------- | :---------------------------- | :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pickerType`         | `both`, `calendar`, `timer`   | `both`                | Set the type of the dateTime picker. `both`: show both calendar and timer, `calendar`: only show calendar, `timer`: only show timer.         |
+| `pickerMode`         | `popup`, `dialog`             | `popup`, **global**   | The style the picker would open as.                                                                                                          |
+| `startView`          | `month`, `year`, `multi-year` | `month`               | The view that the calendar should start in.                                                                                                  |
+| `yearOnly`           | boolean                       | `false`               | Restricts the calendar to only show the year and multi-year views for month selection.                                                       |
+| `multiyearOnly`      | boolean                       | `false`               | Restricts the calendar to only show the multi-year view for year selection.                                                                  |
+| `showCalendarWeeks`  | boolean                       | `false`, **global**   | Whether to show calendar weeks in the calendar.                                                                                              |
+| `startAt`            | T/null                        | `null`                | The moment to open the picker to initially, the value of the input when it is null.                                                          |
+| `endAt`              | T/null                        | `null`                | The the default selected time for range calendar end time                                                                                    |
+| `firstDayOfWeek`     | number/null                   | `null`, **global**    | The first day of week, from 0 (Sunday) to 6 (Saturday). `null` takes it from the locale.                                                     |
+| `hideOtherMonths`    | boolean                       | `false`, **global**   | Whether to hide dates in other months at the start or end of the current month                                                               |
+| `showSecondsTimer`   | boolean                       | `false`, **global**   | Whether to show a timer to configure the second's value                                                                                      |
+| `hour12Timer`        | boolean                       | `false`, **global**   | Whether the timer is in hour12 format mode                                                                                                   |
+| `stepHour`           | number                        | `1`, **global**       | Hours to change per step.                                                                                                                    |
+| `stepMinute`         | number                        | `1`, **global**       | Minutes to change per step.                                                                                                                  |
+| `stepSecond`         | number                        | `1`, **global**       | Seconds to change per step.                                                                                                                  |
+| `wrapTimer`          | boolean                       | `false`, **global**   | The hour, minute and second boxes go from the max to the min and back (59 → 0) instead of carrying over to the next hour or day.             |
+| `timerInputDebounce` | number                        | `750`, **global**     | Milliseconds the hour, minute and second boxes wait after typing before applying the value, `0` applies it at once.                          |
+| `scrollStrategy`     | ScrollStrategy                | blocks the scroll     | Define the scroll strategy when the picker is open. Learn more this from https://material.angular.io/cdk/overlay/overview#scroll-strategies. **Global** for the popup, see [Dialog mode](#dialog-mode) for the dialog. |
+| `lazyValidation`     | boolean                       | `false`, **global**   | Range mode: correct an inverted range only on "Set" or when the other end is activated, not on every change.                                 |
+| `disabled`           | boolean                       | the input's state     | Whether the picker is disabled. When not set, the picker follows the disabled state of its input.                                            |
+| `opened`             | boolean                       | `false`               | Opens and closes the picker. `isOpen()` gives its state.                                                                                     |
+| `backdropClass`      | string/string[]               | `[]`, **global**      | Custom class for the picker backdrop.                                                                                                        |
+| `panelClass`         | string/string[]               | `[]`, **global**      | Custom class for the picker overlay panel.                                                                                                   |
 
 ## Events for `owl-date-time`
 
 | Events              | Parameter | Description                                                                                     |
 | :------------------ | :-------- | :---------------------------------------------------------------------------------------------- |
-| `pickerOpening`     | null      | Callback to invoke at the start of opening, `opening` is `true` until `afterPickerOpen`.        |
-| `beforePickerOpen`  | null      | Callback to invoke before the picker is opened                                                  |
-| `afterPickerOpen`   | null      | Callback to invoke when the picker is opened                                                    |
-| `pickerClosing`     | null      | Callback to invoke at the start of closing, `closing` is `true` until `afterPickerClosed`.      |
-| `afterPickerClosed` | null      | Callback to invoke when the picker is closed.                                                   |
+| `pickerOpening`     | none      | Callback to invoke at the start of opening, `opening` is `true` until `afterPickerOpen`.        |
+| `beforePickerOpen`  | none      | Callback to invoke when the enter animation of the picker starts.                               |
+| `afterPickerOpen`   | none      | Callback to invoke when the picker is open: its enter animation is done.                        |
+| `pickerClosing`     | none      | Callback to invoke at the start of closing, `closing` is `true` until `afterPickerClosed`.      |
+| `beforePickerClose` | none      | Callback to invoke when the leave animation of the picker starts.                               |
+| `afterPickerClosed` | T/T[]/null | Callback to invoke when the picker is closed, with the selected value: its leave animation is done. |
 | `yearSelected`      | T         | Callback to invoke when the year is selected.This doesn't imply a change on the selected date.  |
 | `monthSelected`     | T         | Callback to invoke when the month is selected.This doesn't imply a change on the selected date. |
-| `dateClicked`       | T         | Callback when the selected data changes.                                                        |
-| `selectedChanged`   | T         | Callback when the currently selected data changes.                                              |
-| `userSelection`     | null      | Callback when any date is selected.                                                             |
+| `dateSelected`      | T         | Callback to invoke when a date is clicked.                                                      |
 
 ## Properties for `input[owlDateTime]`
 
-| Name                | Type                                      | Required | Default  | Description                                                                                                                                                                                                                                                                                                                        |
-| :------------------ | :---------------------------------------- | :------- | :------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `owlDateTime`       | `OwlDateTimeComponent<T>`                 | Require  | `null`   | The date time picker that this input is associated with.                                                                                                                                                                                                                                                                           |
-| `owlDateTimeFilter` | `( date: T)=>boolean `                    | Optional | `null`   | A function to filter date time.                                                                                                                                                                                                                                                                                                    |
-| `disabled`          | boolean                                   | Optional | `false`  | When specify to true, it would disable the picker's input.                                                                                                                                                                                                                                                                         |
-| `min`               | `<T>`                                     | Optional | `null`   | The minimum valid date time. With `strictFormat`: 1000-01-01 by default.                                                                                                                                                                                                                                                           |
-| `max`               | `<T>`                                     | Optional | `null`   | The maximum valid date time. With `strictFormat`: 9999-12-31 23:59:59 by default.                                                                                                                                                                                                                                                  |
-| `selectMode`        | `single`, `range`, `rangeFrom`, `rangeTo` | Optional | `single` | Specify the picker's select mode. `single`: a single value allowed, `range`: allow users to select a range of date-time, `rangeFrom`: the input would only show the 'from' value and the picker could only selects 'from' value, `rangeTo`: the input would only show the 'to' value and the picker could only selects 'to' value. |
-| `rangeSeparator`    | string                                    | Optional | `-`      | The character to separate the 'from' and 'to' in input value in range selectMode.                                                                                                                                                                                                                                                  |
-| `strictFormat`      | boolean                                   | Optional | `false`  | The typed text is parsed by the display format of the locale, e.g. `13.02.2026, 13:05` for `ru-RU`, with a 4-digit year. Any other text gets the `owlDateTimeParse` error and the model gets `null`. Also limits `min` and `max` to years 1000–9999 by default. Global option.                                                     |
+| Name                | Type                                      | Default             | Description                                                                                                                                                                                                                                                                                                                        |
+| :------------------ | :---------------------------------------- | :------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `owlDateTime`       | `OwlDateTimeComponent<T>`                 | required            | The date time picker that this input is associated with.                                                                                                                                                                                                                                                                           |
+| `owlDateTimeFilter` | `( date: T)=>boolean `                    | `null`              | A function to filter date time.                                                                                                                                                                                                                                                                                                    |
+| `disabled`          | boolean                                   | `false`             | Whether the input is disabled. A form control disables it too, `isDisabled()` gives the state.                                                                                                                                                                                                                                    |
+| `min`               | `<T>`                                     | `null`              | The minimum valid date time. With `strictFormat`: 1000-01-01 by default.                                                                                                                                                                                                                                                           |
+| `max`               | `<T>`                                     | `null`              | The maximum valid date time. With `strictFormat`: 9999-12-31 23:59:59 by default.                                                                                                                                                                                                                                                  |
+| `selectMode`        | `single`, `range`, `rangeFrom`, `rangeTo` | `single`            | Specify the picker's select mode. `single`: a single value allowed, `range`: allow users to select a range of date-time, `rangeFrom`: the input would only show the 'from' value and the picker could only selects 'from' value, `rangeTo`: the input would only show the 'to' value and the picker could only selects 'to' value. |
+| `rangeSeparator`    | string                                    | `-`, **global**     | The text to separate the 'from' and 'to' in input value in range selectMode.                                                                                                                                                                                                                                                       |
+| `strictFormat`      | boolean                                   | `false`, **global** | The typed text is parsed by the display format of the locale, e.g. `13.02.2026, 13:05` for `ru-RU`, with a 4-digit year. Any other text gets the `owlDateTimeParse` error and the model gets `null`. Also limits `min` and `max` to years 1000–9999 by default.                                                                   |
+| `required`          | boolean                                   | `false`             | Range modes: both ends are required.                                                                                                                                                                                                                                                                                               |
+| `value`             | T/null                                    | not set             | The value of the single mode, without a form. `currentValue()` gives the value in use.                                                                                                                                                                                                                                             |
+| `values`            | T[]                                       | not set             | The values of the range modes, without a form. `currentValues()` gives the values in use.                                                                                                                                                                                                                                          |
 
 ## Events for `input[owlDateTime]`
 
 | Events           | Parameter                                                              | Description                                                                        |
 | :--------------- | :--------------------------------------------------------------------- | :--------------------------------------------------------------------------------- |
-| `dateTimeChange` | source: OwlDateTimeInput, value: input value, input: the input element | Callback to invoke when `change` event is fired on this `<input [owlDateTime]>`    |
-| `dateTimeInput`  | source: OwlDateTimeInput, value: input value, input: the input element | Callback to invoke when an `input` event is fired on this `<input [owlDateTime]>`. |
+| `dateTimeChange` | `OwlDateTimeInputEvent<T>`: `source` the directive, `value` the value, `input` the input element | Callback to invoke when the value is committed: the `change` event of the input, or a value confirmed in the picker. |
+| `dateTimeInput`  | `OwlDateTimeInputEvent<T>`                                             | Callback to invoke when the value changes: on typing, or a value confirmed in the picker. |
 
 ## Properties for `[owlDateTimeTrigger]`
 
-| Name                 | Type                      | Required | Default | Description                                                |
-| :------------------- | :------------------------ | :------- | :------ | :--------------------------------------------------------- |
-| `owlDateTimeTrigger` | `OwlDateTimeComponent<T>` | Require  | `null`  | The date time picker that this trigger is associated with. |
-| `disabled`           | boolean                   | Optional | `false` | When specify to true, it would disable the trigger.        |
-
-## Properties for `[owlDateTimeTrigger]`
-
-| Name                 | Type                      | Required | Default | Description                                                |
-| :------------------- | :------------------------ | :------- | :------ | :--------------------------------------------------------- |
-| `owlDateTimeTrigger` | `OwlDateTimeComponent<T>` | Require  | `null`  | The date time picker that this trigger is associated with. |
-| `disabled`           | boolean                   | Optional | `false` | When specify to true, it would disable the trigger.        |
+| Name                 | Type                      | Default            | Description                                                                          |
+| :------------------- | :------------------------ | :----------------- | :----------------------------------------------------------------------------------- |
+| `owlDateTimeTrigger` | `OwlDateTimeComponent<T>` | `null`             | The date time picker that this trigger is associated with.                           |
+| `disabled`           | boolean                   | the picker's state | Whether the trigger is disabled. When not set, it follows the state of the picker.   |
 
 ## Properties for `owl-date-time-inline`
 
-| Name                | Type                                      | Required | Default  | Description                                                                                                                                                                                                                                                                                                                        |
-| :------------------ | :---------------------------------------- | :------- | :------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pickerType`        | `both`, `calendar`, `timer`               | Optional | `both`   | Set the type of the dateTime picker. `both`: show both calendar and timer, `calendar`: only show calendar, `timer`: only show timer.                                                                                                                                                                                               |
-| `startView`         | `month`, `year`, `multi-year`             | Optional | `month`  | The view that the calendar should start in.                                                                                                                                                                                                                                                                                        |
-| `startAt`           | T/null                                    | Optional | `null`   | The moment to open the picker to initially.                                                                                                                                                                                                                                                                                        |
-| `endAt`             | T/null                                    | Optional | `null`   | The the default selected time for range calendar end time                                                                                                                                                                                                                                                                          |
-| `firstDayOfWeek`    | number                                    | Optional | `0`      | Set the first day of week. Valid value is from 0 to 6. 0: Sunday - 6: Saturday                                                                                                                                                                                                                                                     |
-| `showSecondsTimer`  | boolean                                   | Optional | `false`  | When specify it to true, it would show a timer to configure the second's value                                                                                                                                                                                                                                                     |
-| `hideOtherMonths`   | boolean                                   | Optional | `false`  | Whether to hide dates in other months at the start or end of the current month                                                                                                                                                                                                                                                     |
-| `hour12Timer`       | boolean                                   | Optional | `false`  | When specify it to true, the timer would be in hour12 format mode                                                                                                                                                                                                                                                                  |
-| `stepHour`          | number                                    | Optional | `1`      | Hours to change per step.                                                                                                                                                                                                                                                                                                          |
-| `stepMinute`        | number                                    | Optional | `1`      | Minutes to change per step.                                                                                                                                                                                                                                                                                                        |
-| `stepSecond`        | number                                    | Optional | `1`      | Seconds to change per step.                                                                                                                                                                                                                                                                                                        |
-| `wrapTimer`         | boolean                                   | Optional | `false`  | The hour, minute and second boxes go from the max to the min and back (59 → 0) instead of carrying over to the next hour or day. Global option.                                                                                                                                                                                    |
-| `timerInputDebounce` | number                                    | Optional | `750`    | Milliseconds the hour, minute and second boxes wait after typing before applying the value, `0` applies it at once. Global option.                                                                                                                                                                                                 |
-| `disabled`          | boolean                                   | Optional | `false`  | When specify to true, it would disable the picker.                                                                                                                                                                                                                                                                                 |
-| `owlDateTimeFilter` | `( date: T)=>boolean `                    | Optional | `null`   | A function to filter date time.                                                                                                                                                                                                                                                                                                    |
-| `min`               | `<T>`                                     | Optional | `null`   | The minimum valid date time.                                                                                                                                                                                                                                                                                                       |
-| `max`               | `<T>`                                     | Optional | `null`   | The maximum valid date time.                                                                                                                                                                                                                                                                                                       |
-| `selectMode`        | `single`, `range`, `rangeFrom`, `rangeTo` | Optional | `single` | Specify the picker's select mode. `single`: a single value allowed, `range`: allow users to select a range of date-time, `rangeFrom`: the input would only show the 'from' value and the picker could only selects 'from' value, `rangeTo`: the input would only show the 'to' value and the picker could only selects 'to' value. |
+The inline picker has the inputs of `owl-date-time` that do not concern the popup and the dialog:
+`pickerType`, `startView`, `yearOnly`, `multiyearOnly`, `showCalendarWeeks`, `startAt`, `endAt`, `firstDayOfWeek`,
+`hideOtherMonths`, `showSecondsTimer`, `hour12Timer`, `stepHour`, `stepMinute`, `stepSecond`, `wrapTimer`,
+`timerInputDebounce`, `lazyValidation` and `disabled`, with the same global options. And these:
 
-## Global defaults
+| Name                | Type                                      | Default  | Description                                                                                 |
+| :------------------ | :---------------------------------------- | :------- | :------------------------------------------------------------------------------------------ |
+| `owlDateTimeFilter` | `( date: T)=>boolean `                    | `null`   | A function to filter date time.                                                             |
+| `min`               | `<T>`                                     | `null`   | The minimum valid date time.                                                                |
+| `max`               | `<T>`                                     | `null`   | The maximum valid date time.                                                                |
+| `selectMode`        | `single`, `range`, `rangeFrom`, `rangeTo` | `single` | Specify the picker's select mode.                                                           |
+| `value`             | T/null                                    | not set  | The value of the single mode, without a form. `selected()` gives the value in use.          |
+| `values`            | T[]                                       | not set  | The values of the range modes, without a form. `selecteds()` gives the values in use.       |
 
-The inputs marked "global option" take their default from `provideOwlDateTimeOptions`, so an app can change it once
-instead of on every picker. An input set on the element wins.
+It has the `yearSelected`, `monthSelected` and `dateSelected` events of `owl-date-time`.
+The value comes through the forms: `ngModel` or a form control.
+
+## Global options
+
+The inputs marked **global** take their default from `provideOwlDateTime`, so an app can change it once
+instead of on every picker.
+
+`provideOwlDateTime` works on any level: in the application config, in the `providers` of a route and of a component.
+The options of a level go over the ones of the level above, so a level gives only what it changes.
+An input set on the element wins over all of them.
 
 ```typescript
+// app.config.ts
 providers: [
-    provideOwlDateTime(),
     provideOwlNativeDateTime(),
-    provideOwlDateTimeOptions({ lazyValidation: true }),
+    provideOwlDateTime({ strictFormat: true, hour12Timer: true, firstDayOfWeek: 1 }),
 ]
+
+// A route: strictFormat stays true for its pages
+{
+    path: 'reports',
+    providers: [provideOwlDateTime({ stepMinute: 15 })],
+    loadComponent: () => import('./reports.page'),
+}
+
+// A component: for the pickers inside it
+@Component({
+    providers: [provideOwlDateTime({ pickerMode: 'dialog' })],
+})
+export class ReportsPage {}
 ```
+
+```html
+<!-- One picker -->
+<owl-date-time [stepMinute]="1"></owl-date-time>
+```
+
+| Option               | Type                                        | Default           | Inputs it is the default of                                                                         |
+| :------------------- | :------------------------------------------ | :---------------- | :-------------------------------------------------------------------------------------------------- |
+| `multiYear`          | `{ yearsPerRow: number, yearRows: number }` | `3` and `7`       | The grid of the multi-year view, no input. Either of the two numbers can be given alone.            |
+| `strictFormat`       | boolean                                     | `false`           | `strictFormat` of `input[owlDateTime]`                                                              |
+| `rangeSeparator`     | string                                      | `-`               | `rangeSeparator` of `input[owlDateTime]`                                                            |
+| `pickerMode`         | `popup`, `dialog`                           | `popup`           | `pickerMode` of `owl-date-time`                                                                     |
+| `panelClass`         | string/string[]                             | `[]`              | `panelClass` of `owl-date-time`                                                                     |
+| `backdropClass`      | string/string[]                             | `[]`              | `backdropClass` of `owl-date-time`                                                                  |
+| `scrollStrategy`     | `() => ScrollStrategy`                      | blocks the scroll | `scrollStrategy` of `owl-date-time`, for the popup. A factory, `inject()` works in it.              |
+| `lazyValidation`     | boolean                                     | `false`           | `lazyValidation` of `owl-date-time` and `owl-date-time-inline`                                      |
+| `firstDayOfWeek`     | number/null                                 | `null` (locale)   | `firstDayOfWeek` of the pickers, the calendar and the month view                                    |
+| `hideOtherMonths`    | boolean                                     | `false`           | `hideOtherMonths` of the pickers, the calendar and the month view                                   |
+| `showCalendarWeeks`  | boolean                                     | `false`           | `showCalendarWeeks` of the pickers, the calendar and the month view                                 |
+| `hour12Timer`        | boolean                                     | `false`           | `hour12Timer` of the pickers, the timer and `owl-hour-input`                                        |
+| `showSecondsTimer`   | boolean                                     | `false`           | `showSecondsTimer` of the pickers and the timer                                                     |
+| `stepHour`           | number                                      | `1`               | `stepHour` of the pickers and the timer, `step` of `owl-hour-input`                                 |
+| `stepMinute`         | number                                      | `1`               | `stepMinute` of the pickers and the timer                                                           |
+| `stepSecond`         | number                                      | `1`               | `stepSecond` of the pickers and the timer                                                           |
+| `wrapTimer`          | boolean                                     | `false`           | `wrapTimer` of the pickers and the timer, `wrap` of the timer box                                   |
+| `timerInputDebounce` | number                                      | `750`             | `timerInputDebounce` of the pickers and the timer, `inputDebounce` of the timer box                 |
+
+```typescript
+provideOwlDateTime({
+    scrollStrategy: () => inject(Overlay).scrollStrategies.reposition(),
+})
+```
+
+`OWL_DATE_TIME_OPTIONS` is the token of the options, for code that reads the options in use.
+
+## Dialog mode
+
+With `pickerMode="dialog"` the picker opens in a [CDK dialog](https://material.angular.io/cdk/dialog/overview)
+that has the `owl-dt-dialog` class on its pane. The picker draws its own surface, so it looks the same
+with or without Angular Material.
+
+The dialog follows the dialog config of the project, the `DEFAULT_DIALOG_CONFIG` token of the CDK:
+closing with Escape and with a backdrop click, closing on navigation, restoring the focus, the scroll strategy.
+The picker sets only:
+
+-   the classes: the ones of the config, `owl-dt-dialog`, the ones of the `panelClass` and `backdropClass` inputs;
+-   the scroll strategy, when the `scrollStrategy` input is set (the `scrollStrategy` global option is for the popup only);
+-   `autoFocus: false`, the picker focuses its active date itself.
+
+The `panelClass` is on the overlay pane, in the popup and in the dialog alike. The surface of the picker
+is the `.owl-dt-container` element in the pane, the enter and leave animations play on it: give a border,
+a shadow or a background to `.my-panel .owl-dt-container`, not to `.my-panel`, so that they animate with the picker.
+
+Angular Material keeps the defaults of its own dialogs in another token, `MAT_DIALOG_DEFAULT_OPTIONS`,
+the picker does not read it.
+
+Whatever closes the dialog (Escape, a backdrop click, navigation) plays the leave animation of the picker first.
+A `closePredicate` of the config is kept: the picker asks it before it closes the dialog on Escape and a backdrop click.
+
+The calendar of the dialog is `--owl-dt-dialog-width` wide, `58vh` in the landscape orientation and `80vw`
+in the portrait one, between 250px and 750px. Its height follows the width, so that the days are round.
 
 ## Localization and DateTime Format
 
 Localization for different languages and formats is defined by `OWL_DATE_TIME_LOCALE` and `OWL_DATE_TIME_FORMATS`. You could learn more about this from [here](https://danielykpan.github.io/date-time-picker#locale-formats).
 
+### First day of the week
+
+Without the `firstDayOfWeek` input or option, the calendar starts the week on the day of the locale.
+It takes it from the week info of `Intl.Locale` (`getWeekInfo()`), which all the browsers of Angular have,
+so the locale data of Angular (`registerLocaleData`) is not needed. A locale of no region starts on Monday, as in Intl.
+
+### Labels
+
+The labels of the picker (the buttons and the labels for screen readers) are in `OwlDateTimeIntl`.
+They are a signal, `labels`, of the type `OwlDateTimeLabels`. Translate them with a subclass, on any level:
+
+```typescript
+@Injectable()
+export class FrenchIntl extends OwlDateTimeIntl {
+  override readonly labels = signal({
+    ...OWL_DATE_TIME_DEFAULT_LABELS,
+    cancelBtnLabel: 'Annuler',
+    setBtnLabel: 'Valider'
+  });
+}
+
+// providers: [{ provide: OwlDateTimeIntl, useClass: FrenchIntl }]
+```
+
+Change them while the application runs, e.g. with the language; the open pickers show the new labels at once:
+
+```typescript
+const intl = inject(OwlDateTimeIntl);
+intl.labels.set(FRENCH_LABELS); // all the labels of a language, OwlDateTimeLabels
+intl.labels.update(labels => ({ ...labels, cancelBtnLabel: 'Annuler' }));
+```
+
 ## Dependencies
 
--   [`@angular/cdk`](https://material.angular.io/cdk/categories) (peer dependency) — provides the overlay the picker is rendered in. Remember to include the CDK overlay styles (`@use '@angular/cdk/overlay-prebuilt.css';`) unless you already use Angular Material. See [How to Use](#how-to-use).
+-   [`@angular/cdk`](https://material.angular.io/cdk/categories) (peer dependency) — provides the overlay the picker is rendered in and the dialog of the dialog mode. Remember to include the CDK overlay styles (`@use '@angular/cdk/overlay-prebuilt.css';`) unless you already use Angular Material. See [How to Use](#how-to-use).
 
 ## Demo
 

@@ -1,8 +1,4 @@
-/**
- * date.utils.spec
- */
-
-import { parseIntlFormat } from './date.utils';
+import { getFirstDayOfWeek, getIsoWeek, parseIntlFormat } from './date.utils';
 
 describe('parseIntlFormat', () => {
     const FULL: Intl.DateTimeFormatOptions = {
@@ -73,7 +69,7 @@ describe('parseIntlFormat', () => {
         for (const text of ['1/1/2', '1/1/20', '1/1/202', '1/1/12026']) {
             expect(parse(text, 'en-US', DATE), text).toBeNull();
         }
-        expect(parse('1/1/0999', 'en-US', DATE).getFullYear()).toBe(999);
+        expect(parse('1/1/0999', 'en-US', DATE)?.getFullYear()).toBe(999);
     });
 
     it('should reject the dates that do not exist', () => {
@@ -147,5 +143,32 @@ describe('parseIntlFormat', () => {
 
     it('should reject any text for a calendar other than the Gregorian one', () => {
         expect(parse('13/2/2569', 'th-TH', DATE)).toBeNull();
+    });
+});
+
+describe('getFirstDayOfWeek', () => {
+    it('should take the first day of the week of the locale from Intl', () => {
+        expect(getFirstDayOfWeek('en-US')).toBe(0);
+        expect(getFirstDayOfWeek('fr')).toBe(1);
+        expect(getFirstDayOfWeek('ar-EG')).toBe(6);
+    });
+
+    it('should start the week on Monday for a locale of no region, as Intl does', () => {
+        expect(getFirstDayOfWeek('unknown')).toBe(1);
+    });
+
+    it('should be Sunday for a text that is not a locale', () => {
+        expect(getFirstDayOfWeek('not a locale')).toBe(0);
+    });
+});
+
+describe('getIsoWeek', () => {
+    it('should number the weeks from the one with the first Thursday of the year', () => {
+        // January 1, 2021 is a Friday: it is in the last week of 2020
+        expect(getIsoWeek(2021, 0, 1)).toBe(53);
+        expect(getIsoWeek(2021, 0, 4)).toBe(1);
+        // December 31, 2024 is a Tuesday: it is in the first week of 2025
+        expect(getIsoWeek(2024, 11, 31)).toBe(1);
+        expect(getIsoWeek(2026, 5, 15)).toBe(25);
     });
 });

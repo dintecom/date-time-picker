@@ -14,7 +14,6 @@ import {
  */
 @Component({
   selector: 'app-auto-select',
-  standalone: true,
   imports: [
     FormsModule,
     DatePipe,
@@ -25,8 +24,8 @@ import {
   ],
   template: `
     <div class="demo-container">
-      <h2>Auto-Select Behavior</h2>
-      <p class="description">Select dates automatically without clicking "OK" button - just like inline mode!</p>
+      <h2 class="demo-title">⚡ Auto-Select Behavior</h2>
+      <p class="demo-description">Select dates automatically without clicking "OK" button - just like inline mode!</p>
 
       <!-- Auto-Select in Popup Mode (Calendar Only) -->
       <section class="demo-section">
@@ -257,18 +256,6 @@ import {
       padding: 2rem;
       max-width: 1000px;
       margin: 0 auto;
-    }
-
-    h2 {
-      color: #1976d2;
-      margin-bottom: 0.5rem;
-      font-size: 2rem;
-    }
-
-    .description {
-      color: #666;
-      margin-bottom: 2rem;
-      font-size: 1rem;
     }
 
     .demo-section {

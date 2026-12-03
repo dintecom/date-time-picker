@@ -6,3 +6,26 @@ body {
   margin: 0;
   background-color: #f0f0f0;
 }
+
+// The title of a demo page: the icon of its tab, its name, and what it shows
+.demo-title {
+  font-size: 2rem;
+  color: #333;
+  margin: 0 0 0.5rem;
+}
+
+.demo-description {
+  font-size: 1.1rem;
+  color: #666;
+  margin: 0 0 2rem;
+}
+
+@media (max-width: 768px) {
+  .demo-title {
+    font-size: 1.5rem;
+  }
+
+  .demo-description {
+    font-size: 1rem;
+  }
+}

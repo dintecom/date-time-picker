@@ -1,16 +1,12 @@
-/**
- * date-time-picker-input.directive.spec
- */
-
-import { Component, Provider, Type } from '@angular/core';
+import { Component, Provider, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormsModule, ReactiveFormsModule, UntypedFormControl } from '@angular/forms';
-import { OwlDateTimeModule } from './date-time.module';
-import { OwlNativeDateTimeModule } from './adapter/native-date-time.module';
+import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { provideOwlNativeDateTime } from './adapter/provide-native-date-time';
 import { OWL_DATE_TIME_LOCALE } from './adapter/date-time-adapter.class';
-import { DefaultOptions, OptionsTokens } from './options-provider';
+import { provideOwlDateTime } from './options';
 import { PickerType } from './date-time.class';
-import { dispatchFakeEvent } from '../../test-helpers';
+import { dispatchFakeEvent, OWL_DATE_TIME_IMPORTS } from '../../test-helpers';
+import { OwlDateTimeInputEvent } from './date-time-picker-input.directive';
 
 describe('OwlDateTimeInputDirective', () => {
     const RU: Provider = { provide: OWL_DATE_TIME_LOCALE, useValue: 'ru-RU' };
@@ -19,30 +15,24 @@ describe('OwlDateTimeInputDirective', () => {
     function createComponent<C>(
         component: Type<C>,
         providers: Provider[] = [],
-        setup: (instance: C) => void = () => {}
+        setup?: (instance: C) => void
     ): ComponentFixture<C> {
         TestBed.configureTestingModule({
-            imports: [
-                FormsModule,
-                ReactiveFormsModule,
-                OwlDateTimeModule,
-                OwlNativeDateTimeModule
-            ],
-            providers,
-            declarations: [component]
-        }).compileComponents();
+            imports: [component],
+            providers: [provideOwlNativeDateTime(), ...providers]
+        });
 
         const fixture = TestBed.createComponent(component);
-        setup(fixture.componentInstance);
+        setup?.(fixture.componentInstance);
         fixture.detectChanges();
         return fixture;
     }
 
-    function getInput(fixture: ComponentFixture<any>): HTMLInputElement {
+    function getInput(fixture: ComponentFixture<unknown>): HTMLInputElement {
         return fixture.nativeElement.querySelector('input');
     }
 
-    function typeText(fixture: ComponentFixture<any>, text: string): void {
+    function typeText(fixture: ComponentFixture<unknown>, text: string): void {
         const input = getInput(fixture);
         input.value = text;
         dispatchFakeEvent(input, 'input');
@@ -51,7 +41,7 @@ describe('OwlDateTimeInputDirective', () => {
 
     describe('without strictFormat', () => {
         it('should accept any text that the adapter parses', () => {
-            const fixture = createComponent(SingleInputComponent, [], c => c.strict = false);
+            const fixture = createComponent(SingleInputComponent, [], c => c.strict.set(false));
             const control = fixture.componentInstance.control;
 
             typeText(fixture, 'Jan 16 2024');
@@ -61,7 +51,7 @@ describe('OwlDateTimeInputDirective', () => {
         });
 
         it('should have no default min and max', () => {
-            const fixture = createComponent(SingleInputComponent, [], c => c.strict = false);
+            const fixture = createComponent(SingleInputComponent, [], c => c.strict.set(false));
             const control = fixture.componentInstance.control;
 
             control.setValue(new Date(999, 0, 1));
@@ -98,12 +88,12 @@ describe('OwlDateTimeInputDirective', () => {
             const control = fixture.componentInstance.control;
 
             for (const text of ['Jan 16 2024', '2026-02-13', '2/13/2026, 1:05 PM']) {
-                fixture.componentInstance.inputs = [];
+                fixture.componentInstance.inputs.set([]);
                 typeText(fixture, text);
 
                 expect(control.value, text).toBeNull();
                 expect(control.errors, text).toEqual({ owlDateTimeParse: { text } });
-                expect(fixture.componentInstance.inputs, text).toEqual([null]);
+                expect(fixture.componentInstance.inputs(), text).toEqual([null]);
             }
         });
 
@@ -145,7 +135,7 @@ describe('OwlDateTimeInputDirective', () => {
         });
 
         it('should parse the date and the time', () => {
-            const fixture = createComponent(SingleInputComponent, [], c => c.pickerType = 'both');
+            const fixture = createComponent(SingleInputComponent, [], c => c.pickerType.set('both'));
             const control = fixture.componentInstance.control;
 
             typeText(fixture, '2/13/2026, 1:05 PM');
@@ -155,7 +145,7 @@ describe('OwlDateTimeInputDirective', () => {
         });
 
         it('should keep the date of the value when the time is typed', () => {
-            const fixture = createComponent(SingleInputComponent, [], c => c.pickerType = 'timer');
+            const fixture = createComponent(SingleInputComponent, [], c => c.pickerType.set('timer'));
             const control = fixture.componentInstance.control;
             control.setValue(new Date(2020, 4, 17, 8, 30));
 
@@ -167,7 +157,7 @@ describe('OwlDateTimeInputDirective', () => {
 
         it('should parse back the text that the picker shows', () => {
             for (const providers of [[], [RU]]) {
-                const fixture = createComponent(SingleInputComponent, providers, c => c.pickerType = 'both');
+                const fixture = createComponent(SingleInputComponent, providers, c => c.pickerType.set('both'));
                 const control = fixture.componentInstance.control;
                 const value = new Date(2026, 1, 13, 13, 5);
                 control.setValue(value);
@@ -258,7 +248,7 @@ describe('OwlDateTimeInputDirective', () => {
         });
 
         it('should let min override the default one', () => {
-            const fixture = createComponent(SingleInputComponent, [], c => c.min = new Date(500, 0, 1));
+            const fixture = createComponent(SingleInputComponent, [], c => c.min.set(new Date(500, 0, 1)));
             const control = fixture.componentInstance.control;
 
             control.setValue(new Date(999, 11, 31));
@@ -267,10 +257,8 @@ describe('OwlDateTimeInputDirective', () => {
         });
 
         it('should take the default from the global option', () => {
-            const options = DefaultOptions.create();
-            options.strictFormat = true;
             const fixture = createComponent(GlobalOptionInputComponent, [
-                { provide: OptionsTokens.all, useValue: options }
+                provideOwlDateTime({ strictFormat: true })
             ]);
             const control = fixture.componentInstance.control;
 
@@ -284,18 +272,23 @@ describe('OwlDateTimeInputDirective', () => {
 
 @Component({
     template: `
-        <input [formControl]="control" [owlDateTime]="d" [strictFormat]="strict" [min]="min"
-               (dateTimeInput)="inputs.push($event.value)">
-        <owl-date-time [pickerType]="pickerType" #d></owl-date-time>
+        <input [formControl]="control" [owlDateTime]="d" [strictFormat]="strict()" [min]="min()"
+               (dateTimeInput)="addInput($event.value)">
+        <owl-date-time [pickerType]="pickerType()" #d></owl-date-time>
     `,
-    standalone: false
+    imports: [FormsModule, ReactiveFormsModule, OWL_DATE_TIME_IMPORTS]
 })
 class SingleInputComponent {
-    control = new UntypedFormControl(null);
-    strict = true;
-    pickerType: PickerType = 'calendar';
-    min: Date | null = null;
-    inputs: Date[] = [];
+    readonly control = new FormControl<Date | null>(null);
+    readonly strict = signal(true);
+    readonly pickerType = signal<PickerType>('calendar');
+    readonly min = signal<Date | null>(null);
+    /** The values of the dateTimeInput events */
+    readonly inputs = signal<OwlDateTimeInputEvent<Date>['value'][]>([]);
+
+    addInput(value: OwlDateTimeInputEvent<Date>['value']): void {
+        this.inputs.update(inputs => [...inputs, value]);
+    }
 }
 
 @Component({
@@ -303,10 +296,10 @@ class SingleInputComponent {
         <input [formControl]="control" [owlDateTime]="d" selectMode="range" [strictFormat]="true">
         <owl-date-time [pickerType]="'calendar'" #d></owl-date-time>
     `,
-    standalone: false
+    imports: [FormsModule, ReactiveFormsModule, OWL_DATE_TIME_IMPORTS]
 })
 class RangeInputComponent {
-    control = new UntypedFormControl(null);
+    readonly control = new FormControl<(Date | null)[] | null>(null);
 }
 
 @Component({
@@ -314,8 +307,8 @@ class RangeInputComponent {
         <input [formControl]="control" [owlDateTime]="d">
         <owl-date-time [pickerType]="'calendar'" #d></owl-date-time>
     `,
-    standalone: false
+    imports: [FormsModule, ReactiveFormsModule, OWL_DATE_TIME_IMPORTS]
 })
 class GlobalOptionInputComponent {
-    control = new UntypedFormControl(null);
+    readonly control = new FormControl<Date | null>(null);
 }

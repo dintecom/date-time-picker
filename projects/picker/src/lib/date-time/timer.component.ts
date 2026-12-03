@@ -1,358 +1,152 @@
-/**
- * timer.component
- */
-
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Input, OnInit, afterNextRender, inject, input, output, Injector } from '@angular/core';
+import {
+    booleanAttribute,
+    Component,
+    computed,
+    ElementRef,
+    Injector,
+    afterNextRender,
+    inject,
+    input,
+    output
+} from '@angular/core';
 import { OwlDateTimeIntl } from './date-time-picker-intl.service';
-import { DateTimeAdapter } from './adapter/date-time-adapter.class';
+import { injectDateTimeAdapter } from './adapter/date-time-adapter.class';
 import { OwlTimerBoxComponent } from './timer-box.component';
+import { dateInput, numberInput } from './date-time.class';
+import { OWL_DATE_TIME_OPTIONS } from './options';
 
+/** The timer of a picker: the boxes of the hours, the minutes and the seconds, and the AM/PM button */
 @Component({
-    exportAs: 'owlDateTimeTimer',
     selector: 'owl-date-time-timer',
+    exportAs: 'owlDateTimeTimer',
     templateUrl: './timer.component.html',
-    styleUrls: ['./timer.component.scss'],
-    preserveWhitespaces: false,
-    changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
-        '[class.owl-dt-timer]': 'owlDTTimerClass',
-        '[attr.tabindex]': 'owlDTTimeTabIndex'
+        class: 'owl-dt-timer',
+        tabindex: '-1'
     },
     imports: [OwlTimerBoxComponent]
 })
-export class OwlTimerComponent<T> implements OnInit {
-    private injector = inject(Injector);
-    private elmRef = inject(ElementRef);
-    private pickerIntl = inject(OwlDateTimeIntl);
-    private cdRef = inject(ChangeDetectorRef);
-    private dateTimeAdapter = inject<DateTimeAdapter<T>>(DateTimeAdapter, { optional: true })!;
+export class OwlTimerComponent<T> {
+    private readonly injector = inject(Injector);
+    private readonly elmRef = inject<ElementRef<HTMLElement>>(ElementRef);
+    protected readonly pickerIntl = inject(OwlDateTimeIntl);
+
+    private readonly options = inject(OWL_DATE_TIME_OPTIONS);
+    private readonly dateTimeAdapter = injectDateTimeAdapter<T>();
+    private readonly toDate = dateInput(this.dateTimeAdapter);
 
     /** The current picker moment */
-    private _pickerMoment: T;
-    @Input()
-    get pickerMoment() {
-        return this._pickerMoment;
-    }
-
-    set pickerMoment(value: T) {
-        value = this.dateTimeAdapter.deserialize(value);
-        this._pickerMoment =
-            this.getValidDate(value) || this.dateTimeAdapter.now();
-    }
+    readonly pickerMoment = input<T, unknown>(this.dateTimeAdapter.now(), {
+        transform: value => this.toDate(value) ?? this.dateTimeAdapter.now()
+    });
 
     /** The minimum selectable date time. */
-    private _minDateTime: T | null;
-    @Input()
-    get minDateTime(): T | null {
-        return this._minDateTime;
-    }
-
-    set minDateTime(value: T | null) {
-        value = this.dateTimeAdapter.deserialize(value);
-        this._minDateTime = this.getValidDate(value);
-    }
+    readonly minDateTime = input<T | null, unknown>(null, { transform: this.toDate });
 
     /** The maximum selectable date time. */
-    private _maxDateTime: T | null;
-    @Input()
-    get maxDateTime(): T | null {
-        return this._maxDateTime;
-    }
+    readonly maxDateTime = input<T | null, unknown>(null, { transform: this.toDate });
 
-    set maxDateTime(value: T | null) {
-        value = this.dateTimeAdapter.deserialize(value);
-        this._maxDateTime = this.getValidDate(value);
-    }
+    /** Whether to show the second's timer. Global option. */
+    readonly showSecondsTimer = input(this.options.showSecondsTimer, { transform: booleanAttribute });
 
-    private isPM = false; // a flag indicates the current timer moment is in PM or AM
+    /** Whether the timer is in hour12 format. Global option. */
+    readonly hour12Timer = input(this.options.hour12Timer, { transform: booleanAttribute });
 
-    /**
-     * Whether to show the second's timer
-     */
-    readonly showSecondsTimer = input<boolean>(undefined);
+    /** Hours to change per step. Global option. */
+    readonly stepHour = input(this.options.stepHour, { transform: numberInput(this.options.stepHour) });
 
-    /**
-     * Whether the timer is in hour12 format
-     */
-    readonly hour12Timer = input<boolean>(undefined);
+    /** Minutes to change per step. Global option. */
+    readonly stepMinute = input(this.options.stepMinute, { transform: numberInput(this.options.stepMinute) });
 
-    /**
-     * Hours to change per step
-     */
-    readonly stepHour = input(1);
+    /** Seconds to change per step. Global option. */
+    readonly stepSecond = input(this.options.stepSecond, { transform: numberInput(this.options.stepSecond) });
 
-    /**
-     * Minutes to change per step
-     */
-    readonly stepMinute = input(1);
+    /** Whether the boxes go from the max to the min and back. Global option. */
+    readonly wrapTimer = input(this.options.wrapTimer, { transform: booleanAttribute });
 
-    /**
-     * Seconds to change per step
-     */
-    readonly stepSecond = input(1);
-
-    /**
-     * Whether the boxes go from the max to the min and back
-     */
-    readonly wrapTimer = input(false);
-
-    /**
-     * Milliseconds the boxes wait after typing before applying the value
-     */
-    readonly timerInputDebounce = input(750);
-
-    get hourValue(): number {
-        return this.dateTimeAdapter.getHours(this.pickerMoment);
-    }
-
-    /**
-     * The value would be displayed in hourBox.
-     * We need this because the value displayed in hourBox it not
-     * the same as the hourValue when the timer is in hour12Timer mode.
-     * */
-    get hourBoxValue(): number {
-        let hours = this.hourValue;
-
-        if (!this.hour12Timer()) {
-            return hours;
-        } else {
-            if (hours === 0) {
-                hours = 12;
-                this.isPM = false;
-            } else if (hours > 0 && hours < 12) {
-                this.isPM = false;
-            } else if (hours === 12) {
-                this.isPM = true;
-            } else if (hours > 12 && hours < 24) {
-                hours = hours - 12;
-                this.isPM = true;
-            }
-
-            return hours;
-        }
-    }
-
-    get minuteValue(): number {
-        return this.dateTimeAdapter.getMinutes(this.pickerMoment);
-    }
-
-    get secondValue(): number {
-        return this.dateTimeAdapter.getSeconds(this.pickerMoment);
-    }
-
-    get upHourButtonLabel(): string {
-        return this.pickerIntl.upHourLabel;
-    }
-
-    get downHourButtonLabel(): string {
-        return this.pickerIntl.downHourLabel;
-    }
-
-    get upMinuteButtonLabel(): string {
-        return this.pickerIntl.upMinuteLabel;
-    }
-
-    get downMinuteButtonLabel(): string {
-        return this.pickerIntl.downMinuteLabel;
-    }
-
-    get upSecondButtonLabel(): string {
-        return this.pickerIntl.upSecondLabel;
-    }
-
-    get downSecondButtonLabel(): string {
-        return this.pickerIntl.downSecondLabel;
-    }
-
-    get hour12ButtonLabel(): string {
-        return this.isPM
-            ? this.pickerIntl.hour12PMLabel
-            : this.pickerIntl.hour12AMLabel;
-    }
+    /** Milliseconds the boxes wait after typing before applying the value. Global option. */
+    readonly timerInputDebounce = input(this.options.timerInputDebounce, {
+        transform: numberInput(this.options.timerInputDebounce)
+    });
 
     readonly selectedChange = output<T>();
 
-    get owlDTTimerClass(): boolean {
-        return true;
+    readonly hourValue = computed(() => this.dateTimeAdapter.getHours(this.pickerMoment()));
+
+    readonly minuteValue = computed(() => this.dateTimeAdapter.getMinutes(this.pickerMoment()));
+
+    readonly secondValue = computed(() => this.dateTimeAdapter.getSeconds(this.pickerMoment()));
+
+    /** Whether the current timer moment is in PM */
+    readonly isPM = computed(() => this.hourValue() >= 12);
+
+    /** The value the hour box shows: the hour of the 12-hour clock in the hour12Timer mode */
+    readonly hourBoxValue = computed(() => {
+        const hours = this.hourValue();
+        if (!this.hour12Timer()) {
+            return hours;
+        }
+        if (hours === 0) {
+            return 12;
+        }
+        return hours > 12 ? hours - 12 : hours;
+    });
+
+    readonly hour12ButtonLabel = computed(() =>
+        this.isPM() ? this.pickerIntl.labels().hour12PMLabel : this.pickerIntl.labels().hour12AMLabel
+    );
+
+    protected readonly upHourEnabled = computed(() => this.isStepEnabled('Hours', this.stepHour()));
+    protected readonly downHourEnabled = computed(() => this.isStepEnabled('Hours', -this.stepHour()));
+    protected readonly upMinuteEnabled = computed(() => this.isStepEnabled('Minutes', this.stepMinute()));
+    protected readonly downMinuteEnabled = computed(() => this.isStepEnabled('Minutes', -this.stepMinute()));
+    protected readonly upSecondEnabled = computed(() => this.isStepEnabled('Seconds', this.stepSecond()));
+    protected readonly downSecondEnabled = computed(() => this.isStepEnabled('Seconds', -this.stepSecond()));
+
+    /** Moves the focus to the timer */
+    focus(): void {
+        afterNextRender(() => this.elmRef.nativeElement.focus(), { injector: this.injector });
     }
 
-    get owlDTTimeTabIndex(): number {
-        return -1;
-    }
-
-    public ngOnInit() {}
-
-    /**
-     * Focus to the host element
-     * */
-    public focus() {
-        afterNextRender(() => {
-            this.elmRef.nativeElement.focus();
-        }, { injector: this.injector });
-    }
-
-    /**
-     * Set the hour value via typing into timer box input
-     * We need this to handle the hour value when the timer is in hour12 mode
-     * */
-    public setHourValueViaInput(hours: number): void {
+    /** Sets the hour typed into the box: in the hour12Timer mode it is an hour of the 12-hour clock */
+    setHourValueViaInput(hours: number): void {
         const hour12Timer = this.hour12Timer();
-        if (hour12Timer && this.isPM && hours >= 1 && hours <= 11) {
+        if (hour12Timer && this.isPM() && hours >= 1 && hours <= 11) {
             hours = hours + 12;
-        } else if (hour12Timer && !this.isPM && hours === 12) {
+        } else if (hour12Timer && !this.isPM() && hours === 12) {
             hours = 0;
         }
 
         this.setHourValue(hours);
     }
 
-    public setHourValue(hours: number): void {
-        const m = this.dateTimeAdapter.setHours(this.pickerMoment, hours);
-        this.selectedChange.emit(m);
-        this.cdRef.markForCheck();
+    setHourValue(hours: number): void {
+        this.selectedChange.emit(this.dateTimeAdapter.setHours(this.pickerMoment(), hours));
     }
 
-    public setMinuteValue(minutes: number): void {
-        const m = this.dateTimeAdapter.setMinutes(this.pickerMoment, minutes);
-        this.selectedChange.emit(m);
-        this.cdRef.markForCheck();
+    setMinuteValue(minutes: number): void {
+        this.selectedChange.emit(this.dateTimeAdapter.setMinutes(this.pickerMoment(), minutes));
     }
 
-    public setSecondValue(seconds: number): void {
-        const m = this.dateTimeAdapter.setSeconds(this.pickerMoment, seconds);
-        this.selectedChange.emit(m);
-        this.cdRef.markForCheck();
+    setSecondValue(seconds: number): void {
+        this.selectedChange.emit(this.dateTimeAdapter.setSeconds(this.pickerMoment(), seconds));
     }
 
-    public setMeridiem(event: any): void {
-        this.isPM = !this.isPM;
-
-        let hours = this.hourValue;
-        if (this.isPM) {
-            hours = hours + 12;
-        } else {
-            hours = hours - 12;
-        }
-
+    /** Toggle AM and PM: the hour moves by 12 */
+    setMeridiem(event: Event): void {
+        const hours = this.hourValue() + (this.isPM() ? -12 : 12);
         if (hours >= 0 && hours <= 23) {
             this.setHourValue(hours);
         }
-
-        this.cdRef.markForCheck();
         event.preventDefault();
     }
 
-    /**
-     * Check if the up hour button is enabled
-     */
-    public upHourEnabled(): boolean {
-        return (
-            !this.maxDateTime ||
-            this.compareHours(this.stepHour(), this.maxDateTime) < 1
-        );
-    }
-
-    /**
-     * Check if the down hour button is enabled
-     */
-    public downHourEnabled(): boolean {
-        return (
-            !this.minDateTime ||
-            this.compareHours(-this.stepHour(), this.minDateTime) > -1
-        );
-    }
-
-    /**
-     * Check if the up minute button is enabled
-     */
-    public upMinuteEnabled(): boolean {
-        return (
-            !this.maxDateTime ||
-            this.compareMinutes(this.stepMinute(), this.maxDateTime) < 1
-        );
-    }
-
-    /**
-     * Check if the down minute button is enabled
-     */
-    public downMinuteEnabled(): boolean {
-        return (
-            !this.minDateTime ||
-            this.compareMinutes(-this.stepMinute(), this.minDateTime) > -1
-        );
-    }
-
-    /**
-     * Check if the up second button is enabled
-     */
-    public upSecondEnabled(): boolean {
-        return (
-            !this.maxDateTime ||
-            this.compareSeconds(this.stepSecond(), this.maxDateTime) < 1
-        );
-    }
-
-    /**
-     * Check if the down second button is enabled
-     */
-    public downSecondEnabled(): boolean {
-        return (
-            !this.minDateTime ||
-            this.compareSeconds(-this.stepSecond(), this.minDateTime) > -1
-        );
-    }
-
-    /**
-     * PickerMoment's hour value +/- certain amount and compare it to the give date
-     * 1 is after the comparedDate
-     * -1 is before the comparedDate
-     * 0 is equal the comparedDate
-     * */
-    private compareHours(amount: number, comparedDate: T): number {
-        const hours = this.dateTimeAdapter.getHours(this.pickerMoment) + amount;
-        const result = this.dateTimeAdapter.setHours(this.pickerMoment, hours);
-        return this.dateTimeAdapter.compare(result, comparedDate);
-    }
-
-    /**
-     * PickerMoment's minute value +/- certain amount and compare it to the give date
-     * 1 is after the comparedDate
-     * -1 is before the comparedDate
-     * 0 is equal the comparedDate
-     * */
-    private compareMinutes(amount: number, comparedDate: T): number {
-        const minutes =
-            this.dateTimeAdapter.getMinutes(this.pickerMoment) + amount;
-        const result = this.dateTimeAdapter.setMinutes(
-            this.pickerMoment,
-            minutes
-        );
-        return this.dateTimeAdapter.compare(result, comparedDate);
-    }
-
-    /**
-     * PickerMoment's second value +/- certain amount and compare it to the give date
-     * 1 is after the comparedDate
-     * -1 is before the comparedDate
-     * 0 is equal the comparedDate
-     * */
-    private compareSeconds(amount: number, comparedDate: T): number {
-        const seconds =
-            this.dateTimeAdapter.getSeconds(this.pickerMoment) + amount;
-        const result = this.dateTimeAdapter.setSeconds(
-            this.pickerMoment,
-            seconds
-        );
-        return this.dateTimeAdapter.compare(result, comparedDate);
-    }
-
-    /**
-     * Get a valid date object
-     */
-    private getValidDate(obj: any): T | null {
-        return this.dateTimeAdapter.isDateInstance(obj) &&
-            this.dateTimeAdapter.isValid(obj)
-            ? obj
-            : null;
+    /** Whether the hours, the minutes or the seconds can step by the amount: the result is between the min and the max */
+    private isStepEnabled(unit: 'Hours' | 'Minutes' | 'Seconds', amount: number): boolean {
+        const adapter = this.dateTimeAdapter;
+        const moment = this.pickerMoment();
+        const result = adapter[`set${unit}`](moment, adapter[`get${unit}`](moment) + amount);
+        const limit = amount > 0 ? this.maxDateTime() : this.minDateTime();
+        return !limit || (amount > 0 ? adapter.compare(result, limit) <= 0 : adapter.compare(result, limit) >= 0);
     }
 }

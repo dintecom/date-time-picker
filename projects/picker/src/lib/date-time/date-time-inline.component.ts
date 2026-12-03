@@ -1,352 +1,218 @@
-/**
- * date-time-inline.component
- */
-
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, forwardRef, Input, OnInit, inject, output, viewChild } from '@angular/core';
+import {
+    booleanAttribute,
+    Component,
+    computed,
+    effect,
+    forwardRef,
+    input,
+    output,
+    signal,
+    untracked,
+    viewChild
+} from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { coerceBooleanProperty } from '@angular/cdk/coercion';
 import {
     OwlDateTime,
     PickerMode,
     PickerType,
-    SelectMode
+    SelectMode,
+    selectModeInput
 } from './date-time.class';
-import { DateTimeAdapter } from './adapter/date-time-adapter.class';
-import {
-    OWL_DATE_TIME_FORMATS,
-    OwlDateTimeFormats
-} from './adapter/date-time-format.class';
 import { OwlDateTimeContainerComponent } from './date-time-picker-container.component';
 
-export const OWL_DATETIME_VALUE_ACCESSOR: any = {
-    provide: NG_VALUE_ACCESSOR,
-    useExisting: forwardRef(() => OwlDateTimeInlineComponent),
-    multi: true
-};
-
+/**
+ * The picker that is always shown in the page, a form control on its own.
+ * Its content is OwlDateTimeContainerComponent, without the animations of the popup.
+ */
 @Component({
     selector: 'owl-date-time-inline',
-    templateUrl: './date-time-inline.component.html',
-    styleUrls: ['./date-time-inline.component.scss'],
+    template: '<owl-date-time-container />',
+    styles: `
+        :host {
+            --container-enter-animation-duration: 0;
+            --container-leave-animation-duration: 0;
+        }
+    `,
     host: {
-        '[class.owl-dt-inline]': 'owlDTInlineClass'
+        class: 'owl-dt-inline'
     },
-    changeDetection: ChangeDetectionStrategy.OnPush,
-    preserveWhitespaces: false,
-    providers: [OWL_DATETIME_VALUE_ACCESSOR],
+    providers: [
+        { provide: OwlDateTime, useExisting: forwardRef(() => OwlDateTimeInlineComponent) },
+        { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => OwlDateTimeInlineComponent), multi: true }
+    ],
     imports: [OwlDateTimeContainerComponent]
 })
-export class OwlDateTimeInlineComponent<T> extends OwlDateTime<T>
-    implements OnInit, ControlValueAccessor {
-    protected changeDetector = inject(ChangeDetectorRef);
+export class OwlDateTimeInlineComponent<T> extends OwlDateTime<T> implements ControlValueAccessor {
+    private readonly container = viewChild(OwlDateTimeContainerComponent);
 
-    readonly container = viewChild(OwlDateTimeContainerComponent);
+    /** What the picker shows: 'both' the calendar and the timer, the 'calendar' only or the 'timer' only */
+    readonly pickerType = input<PickerType>('both');
 
-    /**
-     * Set the type of the dateTime picker
-     *      'both' -- show both calendar and timer
-     *      'calendar' -- show only calendar
-     *      'timer' -- show only timer
-     */
-    private _pickerType: PickerType = 'both';
-    @Input()
-    get pickerType(): PickerType {
-        return this._pickerType;
-    }
+    /** Whether the picker is disabled, see isDisabled for the state in use. */
+    readonly disabled = input(false, { transform: booleanAttribute });
 
-    set pickerType(val: PickerType) {
-        if (val !== this._pickerType) {
-            this._pickerType = val;
-        }
-    }
+    readonly selectMode = input<SelectMode, SelectMode>('single', { transform: selectModeInput });
 
-    private _disabled = false;
-    @Input()
-    get disabled(): boolean {
-        return !!this._disabled;
-    }
+    /** The date to open the calendar to initially, see startDate for the one in use. */
+    readonly startAt = input<T | null, unknown>(null, { transform: this.toDate });
 
-    set disabled(value: boolean) {
-        this._disabled = coerceBooleanProperty(value);
-    }
+    /** The end date for range calendar, see endDate for the one in use. */
+    readonly endAt = input<T | null, unknown>(null, { transform: this.toDate });
 
-    private _selectMode: SelectMode = 'single';
-    @Input()
-    get selectMode() {
-        return this._selectMode;
-    }
-
-    set selectMode(mode: SelectMode) {
-        if (
-            mode !== 'single' &&
-            mode !== 'range' &&
-            mode !== 'rangeFrom' &&
-            mode !== 'rangeTo'
-        ) {
-            throw Error('OwlDateTime Error: invalid selectMode value!');
-        }
-
-        this._selectMode = mode;
-    }
-
-    /** The date to open the calendar to initially. */
-    private _startAt: T | null;
-    @Input()
-    get startAt(): T | null {
-        if (this._startAt) {
-            return this._startAt;
-        }
-
-        if (this.selectMode === 'single') {
-            return this.value || null;
-        } else if (
-            this.selectMode === 'range' ||
-            this.selectMode === 'rangeFrom'
-        ) {
-            return this.values[0] || null;
-        } else if (this.selectMode === 'rangeTo') {
-            return this.values[1] || null;
-        } else {
-            return null;
-        }
-    }
-
-    set startAt(date: T | null) {
-        this._startAt = this.getValidDate(
-            this.dateTimeAdapter.deserialize(date)
-        );
-    }
-
-    /** The date to open for range calendar. */
-    private _endAt: T | null;
-    @Input()
-    get endAt(): T | null {
-        if (this._endAt) {
-            return this._endAt;
-        }
-
-        if (this.selectMode === 'single') {
-            return this.value || null;
-        } else if (
-            this.selectMode === 'range' ||
-            this.selectMode === 'rangeFrom'
-        ) {
-            return this.values[1] || null;
-        } else {
-            return null;
-        }
-    }
-
-    set endAt(date: T | null) {
-        this._endAt = this.getValidDate(
-            this.dateTimeAdapter.deserialize(date)
-        );
-    }
-
-    private _dateTimeFilter: (date: T | null) => boolean;
-    @Input('owlDateTimeFilter')
-    get dateTimeFilter() {
-        return this._dateTimeFilter;
-    }
-
-    set dateTimeFilter(filter: (date: T | null) => boolean) {
-        this._dateTimeFilter = filter;
-    }
+    /** A function to filter date time */
+    readonly owlDateTimeFilter = input<((date: T | null) => boolean) | null | undefined>(null);
 
     /** The minimum valid date. */
-    private _min: T | null;
-
-    get minDateTime(): T | null {
-        return this._min || null;
-    }
-
-    @Input('min')
-    set minDateTime(value: T | null) {
-        this._min = this.getValidDate(this.dateTimeAdapter.deserialize(value));
-        this.changeDetector.markForCheck();
-    }
+    readonly min = input<T | null, unknown>(null, { transform: this.toDate });
 
     /** The maximum valid date. */
-    private _max: T | null;
+    readonly max = input<T | null, unknown>(null, { transform: this.toDate });
 
-    get maxDateTime(): T | null {
-        return this._max || null;
-    }
+    /** The value of the single mode, see selected for the value in use. */
+    readonly value = input<T | null | undefined, unknown>(undefined, {
+        transform: value => (value === undefined ? undefined : this.toDate(value))
+    });
 
-    @Input('max')
-    set maxDateTime(value: T | null) {
-        this._max = this.getValidDate(this.dateTimeAdapter.deserialize(value));
-        this.changeDetector.markForCheck();
-    }
+    /** The values of the range modes, see selecteds for the values in use. */
+    readonly values = input<(T | null)[] | undefined, unknown[] | null | undefined>(undefined, {
+        transform: values => (values === undefined ? undefined : this.toDates(values))
+    });
 
-    private _value: T | null;
-    @Input()
-    get value() {
-        return this._value;
-    }
-
-    set value(value: T | null) {
-        value = this.dateTimeAdapter.deserialize(value);
-        value = this.getValidDate(value);
-        this._value = value;
-        this.selected = value;
-    }
-
-    private _values: T[] = [];
-    @Input()
-    get values() {
-        return this._values;
-    }
-
-    set values(values: T[]) {
-        if (values && values.length > 0) {
-            values = values.map(v => {
-                v = this.dateTimeAdapter.deserialize(v);
-                v = this.getValidDate(v);
-                return v ? this.dateTimeAdapter.clone(v) : null;
-            });
-            this._values = [...values];
-            this.selecteds = [...values];
-        } else {
-            this._values = [];
-            this.selecteds = [];
-        }
-    }
-
-    /**
-     * Emits selected year in multi-year view
-     * This doesn't imply a change on the selected date.
-     * */
+    /** Emits the year selected in the multi-year view. It is not a change of the selected date. */
     readonly yearSelected = output<T>();
 
-    /**
-     * Emits selected month in year view
-     * This doesn't imply a change on the selected date.
-     * */
+    /** Emits the month selected in the year view. It is not a change of the selected date. */
     readonly monthSelected = output<T>();
 
-    /**
-     * Emits selected date
-     * */
+    /** Emits the date clicked in the month view */
     readonly dateSelected = output<T>();
 
-    private _selected: T | null;
-    get selected() {
-        return this._selected;
-    }
+    private readonly formDisabled = signal(false);
 
-    set selected(value: T | null) {
-        this._selected = value;
-        this.changeDetector.markForCheck();
-    }
+    /** Whether the picker is disabled: the disabled input, or the state of the form control */
+    readonly isDisabled = computed(() => this.disabled() || this.formDisabled());
 
-    private _selecteds: T[] = [];
-    get selecteds() {
-        return this._selecteds;
-    }
+    private readonly _selected = signal<T | null>(null);
 
-    set selecteds(values: T[]) {
-        this._selecteds = values;
-        this.changeDetector.markForCheck();
-    }
+    /** The value in use of the single mode */
+    readonly selected = this._selected.asReadonly();
 
-    get opened(): boolean {
-        return true;
-    }
+    private readonly _selecteds = signal<(T | null)[]>([]);
 
-    get pickerMode(): PickerMode {
-        return 'inline';
-    }
+    /** The values in use of the range modes */
+    readonly selecteds = this._selecteds.asReadonly();
 
-    get isInSingleMode(): boolean {
-        return this._selectMode === 'single';
-    }
+    readonly pickerMode = computed<PickerMode>(() => 'inline');
 
-    get isInRangeMode(): boolean {
-        return (
-            this._selectMode === 'range' ||
-            this._selectMode === 'rangeFrom' ||
-            this._selectMode === 'rangeTo'
-        );
-    }
+    readonly isOpen = computed(() => true);
 
-    get owlDTInlineClass(): boolean {
-        return true;
-    }
+    readonly minDateTime = computed(() => this.min());
 
-    private onModelChange: Function = () => { };
-    private onModelTouched: Function = () => { };
+    readonly maxDateTime = computed(() => this.max());
+
+    readonly dateTimeFilter = computed(() => this.owlDateTimeFilter() ?? null);
+
+    /**
+     * The date to open the calendar to initially: the startAt input,
+     * otherwise the value (the 'from' one in the range modes).
+     */
+    readonly startDate = computed<T | null>(() => {
+        const startAt = this.startAt();
+        if (startAt) {
+            return startAt;
+        }
+        switch (this.selectMode()) {
+            case 'single':
+                return this.selected() || null;
+            case 'range':
+            case 'rangeFrom':
+                return this.selecteds()[0] || null;
+            case 'rangeTo':
+                return this.selecteds()[1] || null;
+        }
+    });
+
+    /** The end date for range calendar: the endAt input, otherwise the 'to' value */
+    readonly endDate = computed<T | null>(() => {
+        const endAt = this.endAt();
+        if (endAt) {
+            return endAt;
+        }
+        switch (this.selectMode()) {
+            case 'single':
+                return this.selected() || null;
+            case 'range':
+            case 'rangeFrom':
+                return this.selecteds()[1] || null;
+            default:
+                return null;
+        }
+    });
+
+    private onModelChange?: (value: T | (T | null)[]) => void;
+    private onModelTouched?: () => void;
 
     constructor() {
-        const dateTimeAdapter = inject<DateTimeAdapter<T>>(DateTimeAdapter, { optional: true })!;
-        const dateTimeFormats = inject<OwlDateTimeFormats>(OWL_DATE_TIME_FORMATS, { optional: true })!;
+        super();
 
-        super(dateTimeAdapter, dateTimeFormats);
-    
-        this.dateTimeAdapter = dateTimeAdapter;
-        this.dateTimeFormats = dateTimeFormats;
+        // The value and values inputs set the value in use
+        effect(() => {
+            const value = this.value();
+            if (value !== undefined) {
+                untracked(() => this._selected.set(value));
+            }
+        });
+        effect(() => {
+            const values = this.values();
+            if (values !== undefined) {
+                untracked(() => this._selecteds.set(values));
+            }
+        });
     }
 
-    public ngOnInit() {
-        this.container().picker = this;
-    }
-
-    public writeValue(value: any): void {
+    writeValue(value: unknown): void {
+        // The container may not be there yet: it starts at the value then
+        const container = this.container();
         if (this.isInSingleMode) {
-            this.value = value;
-            this.container().pickerMoment = value;
+            this._selected.set(this.toDate(value));
+            container?.setPickerMoment(this._selected());
         } else {
-            this.values = value;
-            this.container().pickerMoment = this._values[
-                this.container().activeSelectedIndex
-            ];
+            this._selecteds.set(this.toDates(value as unknown[] | null));
+            container?.setPickerMoment(this._selecteds()[container.activeSelectedIndex()]);
         }
     }
 
-    public registerOnChange(fn: any): void {
+    registerOnChange(fn: (value: T | (T | null)[]) => void): void {
         this.onModelChange = fn;
     }
 
-    public registerOnTouched(fn: any): void {
+    registerOnTouched(fn: () => void): void {
         this.onModelTouched = fn;
     }
 
-    public setDisabledState(isDisabled: boolean): void {
-        this.disabled = isDisabled;
+    setDisabledState(isDisabled: boolean): void {
+        this.formDisabled.set(isDisabled);
     }
 
-    public select(date: T[] | T): void {
-        if (this.disabled) {
+    select(date: T | (T | null)[]): void {
+        if (this.isDisabled()) {
             return;
         }
 
         if (Array.isArray(date)) {
-            this.values = [...date];
+            this._selecteds.set(this.toDates(date));
         } else {
-            this.value = date;
+            this._selected.set(this.toDate(date));
         }
-        this.onModelChange(date);
-        this.onModelTouched();
+        this.onModelChange?.(date);
+        this.onModelTouched?.();
     }
 
-    /**
-     * Emits the selected year in multi-year view
-     * */
-    public selectYear(normalizedYear: T): void {
-        this.yearSelected.emit(normalizedYear);
-    }
-
-    /**
-     * Emits selected month in year view
-     * */
-    public selectMonth(normalizedMonth: T): void {
-        this.monthSelected.emit(normalizedMonth);
-    }
-
-    /**
-     * Emits the selected date
-     * */
-     public selectDate(normalizedDate: T): void {
-        this.dateSelected.emit(normalizedDate);
+    /** The valid dates of the range modes, copied so the picker does not change the given ones */
+    private toDates(values: unknown[] | null | undefined): (T | null)[] {
+        return (values ?? []).map(value => {
+            const date = this.toDate(value);
+            return date ? this.dateTimeAdapter.clone(date) : null;
+        });
     }
 }

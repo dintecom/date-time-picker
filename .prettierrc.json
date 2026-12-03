@@ -20,6 +20,12 @@
         "parser": "angular",
         "htmlWhitespaceSensitivity": "css"
       }
+    },
+    {
+      "files": ["*.json"],
+      "options": {
+        "tabWidth": 2
+      }
     }
   ]
 }

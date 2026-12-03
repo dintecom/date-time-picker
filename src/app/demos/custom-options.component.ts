@@ -14,7 +14,6 @@ import {
  */
 @Component({
   selector: 'app-custom-options',
-  standalone: true,
   imports: [
     FormsModule,
     DatePipe,
@@ -24,14 +23,14 @@ import {
   ],
   template: `
     <div class="demo-container">
-      <h2>Custom Options</h2>
-      <p class="description">Configure multi-year view grid, calendar settings, and more.</p>
+      <h2 class="demo-title">🎨 Custom Options</h2>
+      <p class="demo-description">Configure multi-year view grid, calendar settings, and more.</p>
 
       <!-- Multi-Year View Configuration -->
       <section class="demo-section">
         <h3>📅 Multi-Year View Grid</h3>
         <p class="hint">
-          The multi-year view is configured globally via <code>provideOwlDateTimeOptions()</code>
+          The multi-year view is configured globally via <code>provideOwlDateTime()</code>
         </p>
         <div class="config-display">
           <h4>Current Configuration (from main.ts)</h4>
@@ -70,13 +69,12 @@ import {
         </div>
         <div class="code-example">
           <div class="code-title">💡 How to configure in main.ts:</div>
-          <pre><code>import &#123; provideOwlDateTimeOptions &#125; from '&#64;dintecom/ngx-datetime-picker';
+          <pre><code>import &#123; provideOwlDateTime, provideOwlNativeDateTime &#125; from '&#64;dintecom/ngx-datetime-picker';
 
 bootstrapApplication(AppComponent, &#123;
   providers: [
-    provideOwlDateTime(),
     provideOwlNativeDateTime(),
-    provideOwlDateTimeOptions(&#123;
+    provideOwlDateTime(&#123;
       multiYear: &#123;
         yearsPerRow: 3,  // 3 years per row
         yearRows: 5      // 5 rows = 15 years total
@@ -103,10 +101,10 @@ bootstrapApplication(AppComponent, &#123;
             #dt2
             [showCalendarWeeks]="true">
           </owl-date-time>
-          @if (weeksDate()) {
+          @if (weeksDate(); as date) {
             <div class="selected-value">
-              Selected: <strong>{{ weeksDate() | date:'fullDate' }}</strong>
-              <div class="week-number">Week {{ getWeekNumber(weeksDate()) }} of {{ weeksDate() | date:'yyyy' }}</div>
+              Selected: <strong>{{ date | date:'fullDate' }}</strong>
+              <div class="week-number">Week {{ getWeekNumber(date) }} of {{ date | date:'yyyy' }}</div>
             </div>
           }
         </div>
@@ -297,18 +295,6 @@ bootstrapApplication(AppComponent, &#123;
       padding: 2rem;
       max-width: 900px;
       margin: 0 auto;
-    }
-
-    h2 {
-      color: #1976d2;
-      margin-bottom: 0.5rem;
-      font-size: 2rem;
-    }
-
-    .description {
-      color: #666;
-      margin-bottom: 2rem;
-      font-size: 1rem;
     }
 
     .demo-section {
@@ -564,8 +550,8 @@ export class CustomOptionsComponent {
   maxDate = signal<Date>(new Date(Date.now() + 90 * 24 * 60 * 60 * 1000));
 
   // Filter for weekdays only
-  weekdayFilter = (d: Date): boolean => {
-    const day = d.getDay();
+  weekdayFilter = (d: Date | null): boolean => {
+    const day = d?.getDay() ?? 0;
     return day >= 1 && day <= 5;
   };
 

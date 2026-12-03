@@ -1,41 +1,18 @@
-/**
- * calendar-multi-year-view.component.spec
- */
-
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { OwlDateTimeIntl } from './date-time-picker-intl.service';
-import { OwlNativeDateTimeModule } from './adapter/native-date-time.module';
-import { OwlDateTimeModule } from './date-time.module';
-import { Component, DebugElement, ChangeDetectionStrategy } from '@angular/core';
+import { provideOwlNativeDateTime } from './adapter/provide-native-date-time';
+import { JAN, OWL_DATE_TIME_IMPORTS } from '../../test-helpers';
+import {
+    Component,
+    DebugElement,
+    signal
+} from '@angular/core';
 import { By } from '@angular/platform-browser';
 import {
     OwlMultiYearViewComponent,
 } from './calendar-multi-year-view.component';
 import { dispatchMouseEvent, dispatchKeyboardEvent } from '../../test-helpers';
-import {
-    DOWN_ARROW,
-    END,
-    HOME,
-    LEFT_ARROW,
-    PAGE_DOWN,
-    PAGE_UP,
-    RIGHT_ARROW,
-    UP_ARROW
-} from '@angular/cdk/keycodes';
-import { Options, OptionsTokens } from './options-provider';
-
-const JAN = 0,
-    FEB = 1,
-    MAR = 2,
-    APR = 3,
-    MAY = 4,
-    JUN = 5,
-    JUL = 6,
-    AUG = 7,
-    SEP = 8,
-    OCT = 9,
-    NOV = 10,
-    DEC = 11;
+import { provideOwlDateTime } from './options';
 
 const YEAR_ROWS = 7;
 const YEARS_PER_ROW = 3;
@@ -43,15 +20,9 @@ const YEARS_PER_ROW = 3;
 describe('OwlMultiYearViewComponent', () => {
     beforeEach(() => {
         TestBed.configureTestingModule({
-    imports: [OwlNativeDateTimeModule, OwlDateTimeModule, StandardMultiYearViewComponent,
+    imports: [StandardMultiYearViewComponent,
         MultiYearViewWithDateFilterComponent],
-    providers: [OwlDateTimeIntl, {
-            provide: OptionsTokens.multiYear,
-            useFactory: () => ({
-                yearRows: YEAR_ROWS,
-                yearsPerRow: YEARS_PER_ROW,
-            } as Options['multiYear']),
-        },]
+    providers: [provideOwlNativeDateTime(), OwlDateTimeIntl, provideOwlDateTime({ multiYear: { yearRows: YEAR_ROWS, yearsPerRow: YEARS_PER_ROW } }),]
 }).compileComponents();
     });
 
@@ -85,11 +56,11 @@ describe('OwlMultiYearViewComponent', () => {
             const selectedElContent = multiYearViewElement.querySelector(
                 '.owl-dt-calendar-cell-selected.owl-dt-calendar-cell-content'
             );
-            expect(selectedElContent.innerHTML.trim()).toBe('2020');
+            expect(selectedElContent!.innerHTML.trim()).toBe('2020');
         });
 
         it('should NOT show selected year if in different range', () => {
-            testComponent.selected = new Date(2040, JAN, 10);
+            testComponent.selected.set(new Date(2040, JAN, 10));
             fixture.detectChanges();
 
             const selectedElContent = multiYearViewElement.querySelector(
@@ -108,7 +79,7 @@ describe('OwlMultiYearViewComponent', () => {
             const selectedElContent = multiYearViewElement.querySelector(
                 '.owl-dt-calendar-cell-active .owl-dt-calendar-cell-content'
             );
-            expect(selectedElContent.innerHTML.trim()).toBe('2030');
+            expect(selectedElContent!.innerHTML.trim()).toBe('2030');
         });
 
         it('should mark active date', () => {
@@ -116,24 +87,24 @@ describe('OwlMultiYearViewComponent', () => {
                 '[aria-label="2018"]'
             );
             expect((cell2017 as HTMLElement).textContent.trim()).toBe('2018');
-            expect(cell2017.classList).toContain('owl-dt-calendar-cell-active');
+            expect(cell2017!.classList).toContain('owl-dt-calendar-cell-active');
         });
 
         it('should decrement year on left arrow press', () => {
             const calendarBodyEl = multiYearViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', LEFT_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowLeft');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2017, JAN, 5)
             );
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', LEFT_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowLeft');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2016, JAN, 5)
             );
         });
@@ -142,17 +113,17 @@ describe('OwlMultiYearViewComponent', () => {
             const calendarBodyEl = multiYearViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', RIGHT_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowRight');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2019, JAN, 5)
             );
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', RIGHT_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowRight');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2020, JAN, 5)
             );
         });
@@ -161,17 +132,17 @@ describe('OwlMultiYearViewComponent', () => {
             const calendarBodyEl = multiYearViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', UP_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowUp');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2018 - YEARS_PER_ROW, JAN, 5)
             );
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', UP_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowUp');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2018 - YEARS_PER_ROW * 2, JAN, 5)
             );
         });
@@ -180,17 +151,17 @@ describe('OwlMultiYearViewComponent', () => {
             const calendarBodyEl = multiYearViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', DOWN_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowDown');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2018 + YEARS_PER_ROW, JAN, 5)
             );
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', DOWN_ARROW);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'ArrowDown');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2018 + YEARS_PER_ROW * 2, JAN, 5)
             );
         });
@@ -199,17 +170,17 @@ describe('OwlMultiYearViewComponent', () => {
             const calendarBodyEl = multiYearViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', HOME);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'Home');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2016, JAN, 5)
             );
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', HOME);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'Home');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2016, JAN, 5)
             );
         });
@@ -218,17 +189,17 @@ describe('OwlMultiYearViewComponent', () => {
             const calendarBodyEl = multiYearViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', END);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'End');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2036, JAN, 5)
             );
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', END);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'End');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2036, JAN, 5)
             );
         });
@@ -237,17 +208,17 @@ describe('OwlMultiYearViewComponent', () => {
             const calendarBodyEl = multiYearViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', PAGE_UP);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'PageUp');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2018 - YEARS_PER_ROW * YEAR_ROWS, JAN, 5)
             );
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', PAGE_UP);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'PageUp');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2018 - YEARS_PER_ROW * YEAR_ROWS * 2, JAN, 5)
             );
         });
@@ -256,17 +227,17 @@ describe('OwlMultiYearViewComponent', () => {
             const calendarBodyEl = multiYearViewElement.querySelector(
                 '.owl-dt-calendar-body'
             );
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', PAGE_DOWN);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'PageDown');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2018 + YEARS_PER_ROW * YEAR_ROWS, JAN, 5)
             );
 
-            dispatchKeyboardEvent(calendarBodyEl, 'keydown', PAGE_DOWN);
+            dispatchKeyboardEvent(calendarBodyEl, 'keydown', 'PageDown');
             fixture.detectChanges();
 
-            expect(multiYearViewInstance.pickerMoment).toEqual(
+            expect(multiYearViewInstance.pickerMoment()).toEqual(
                 new Date(2018 + YEARS_PER_ROW * YEAR_ROWS * 2, JAN, 5)
             );
         });
@@ -295,10 +266,10 @@ describe('OwlMultiYearViewComponent', () => {
             const cell2019 = multiYearViewElement.querySelector(
                 '[aria-label="2019"]'
             );
-            expect(cell2019.classList).not.toContain(
+            expect(cell2019!.classList).not.toContain(
                 'owl-dt-calendar-cell-disabled'
             );
-            expect(cell2018.classList).toContain(
+            expect(cell2018!.classList).toContain(
                 'owl-dt-calendar-cell-disabled'
             );
         });
@@ -306,35 +277,33 @@ describe('OwlMultiYearViewComponent', () => {
 });
 
 @Component({
-    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
         <owl-date-time-multi-year-view
-                [selected]="selected"
+                [selected]="selected()"
                 [(pickerMoment)]="pickerMoment"
-                (change)="handleChange($event)"></owl-date-time-multi-year-view>
+                (selectedChange)="handleChange($event)"></owl-date-time-multi-year-view>
     `,
-    imports: [OwlNativeDateTimeModule, OwlDateTimeModule]
+    imports: [OWL_DATE_TIME_IMPORTS]
 })
 class StandardMultiYearViewComponent {
-    selected = new Date(2020, JAN, 10);
-    pickerMoment = new Date(2018, JAN, 5);
+    readonly selected = signal(new Date(2020, JAN, 10));
+    readonly pickerMoment = signal(new Date(2018, JAN, 5));
 
     handleChange(date: Date): void {
-        this.pickerMoment = new Date(date);
+        this.pickerMoment.set(new Date(date));
     }
 }
 
 @Component({
-    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
         <owl-date-time-multi-year-view
                 [(pickerMoment)]="pickerMoment"
                 [dateFilter]="dateFilter"></owl-date-time-multi-year-view>
     `,
-    imports: [OwlNativeDateTimeModule, OwlDateTimeModule]
+    imports: [OWL_DATE_TIME_IMPORTS]
 })
 class MultiYearViewWithDateFilterComponent {
-    pickerMoment = new Date(2018, JAN, 1);
+    readonly pickerMoment = signal(new Date(2018, JAN, 1));
     dateFilter(date: Date) {
         return date.getFullYear() !== 2018;
     }

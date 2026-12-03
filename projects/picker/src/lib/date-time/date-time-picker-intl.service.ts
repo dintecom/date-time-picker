@@ -1,76 +1,97 @@
-/**
- * date-time-picker-intl.service
- */
+import { Injectable, signal } from '@angular/core';
 
-import { Injectable } from '@angular/core';
-import { Subject } from 'rxjs';
-
-@Injectable({providedIn: 'root'})
-export class OwlDateTimeIntl {
-
-    /**
-     * Stream that emits whenever the labels here are changed. Use this to notify
-     * components if the labels have changed after initialization.
-     */
-    readonly changes: Subject<void> = new Subject<void>();
-
-    /** A label for the up second button (used by screen readers).  */
-    upSecondLabel = 'Add a second';
-
-    /** A label for the down second button (used by screen readers).  */
-    downSecondLabel = 'Minus a second';
-
-    /** A label for the up minute button (used by screen readers).  */
-    upMinuteLabel = 'Add a minute';
-
-    /** A label for the down minute button (used by screen readers).  */
-    downMinuteLabel = 'Minus a minute';
-
-    /** A label for the up hour button (used by screen readers).  */
-    upHourLabel = 'Add a hour';
-
-    /** A label for the down hour button (used by screen readers).  */
-    downHourLabel = 'Minus a hour';
-
+/** The labels of the picker, see OwlDateTimeIntl */
+export interface OwlDateTimeLabels {
+    /** A label for the up second button (used by screen readers). */
+    upSecondLabel: string;
+    /** A label for the down second button (used by screen readers). */
+    downSecondLabel: string;
+    /** A label for the up minute button (used by screen readers). */
+    upMinuteLabel: string;
+    /** A label for the down minute button (used by screen readers). */
+    downMinuteLabel: string;
+    /** A label for the up hour button (used by screen readers). */
+    upHourLabel: string;
+    /** A label for the down hour button (used by screen readers). */
+    downHourLabel: string;
+    /** A label for the hour input of the timer (used by screen readers). */
+    hourInputLabel: string;
+    /** A label for the minute input of the timer (used by screen readers). */
+    minuteInputLabel: string;
+    /** A label for the second input of the timer (used by screen readers). */
+    secondInputLabel: string;
     /** A label for the previous month button (used by screen readers). */
-    prevMonthLabel = 'Previous month';
-
+    prevMonthLabel: string;
     /** A label for the next month button (used by screen readers). */
-    nextMonthLabel = 'Next month';
-
+    nextMonthLabel: string;
     /** A label for the previous year button (used by screen readers). */
-    prevYearLabel = 'Previous year';
-
+    prevYearLabel: string;
     /** A label for the next year button (used by screen readers). */
-    nextYearLabel = 'Next year';
-
-    /** A label for the previous multi-year button (used by screen readers). */
-    prevMultiYearLabel = 'Previous 21 years';
-
-    /** A label for the next multi-year button (used by screen readers). */
-    nextMultiYearLabel = 'Next 21 years';
-
+    nextYearLabel: string;
+    /** A label for the previous multi-year button (used by screen readers), {count} is the number of years. */
+    prevMultiYearLabel: string;
+    /** A label for the next multi-year button (used by screen readers), {count} is the number of years. */
+    nextMultiYearLabel: string;
     /** A label for the 'switch to month view' button (used by screen readers). */
-    switchToMonthViewLabel = 'Change to month view';
-
+    switchToMonthViewLabel: string;
     /** A label for the 'switch to year view' button (used by screen readers). */
-    switchToMultiYearViewLabel = 'Choose month and year';
-
+    switchToMultiYearViewLabel: string;
     /** A label for the cancel button */
-    cancelBtnLabel = 'Cancel';
-
+    cancelBtnLabel: string;
     /** A label for the set button */
-    setBtnLabel = 'Set';
-
+    setBtnLabel: string;
     /** A label for the range 'from' in picker info */
-    rangeFromLabel = 'From';
-
+    rangeFromLabel: string;
     /** A label for the range 'to' in picker info */
-    rangeToLabel = 'To';
-
+    rangeToLabel: string;
     /** A label for the hour12 button (AM) */
-    hour12AMLabel = 'AM';
-
+    hour12AMLabel: string;
     /** A label for the hour12 button (PM) */
-    hour12PMLabel = 'PM';
+    hour12PMLabel: string;
+}
+
+/** The labels in English, the default ones of OwlDateTimeIntl */
+export const OWL_DATE_TIME_DEFAULT_LABELS: OwlDateTimeLabels = {
+    upSecondLabel: 'Add a second',
+    downSecondLabel: 'Minus a second',
+    upMinuteLabel: 'Add a minute',
+    downMinuteLabel: 'Minus a minute',
+    upHourLabel: 'Add a hour',
+    downHourLabel: 'Minus a hour',
+    hourInputLabel: 'Hour',
+    minuteInputLabel: 'Minute',
+    secondInputLabel: 'Second',
+    prevMonthLabel: 'Previous month',
+    nextMonthLabel: 'Next month',
+    prevYearLabel: 'Previous year',
+    nextYearLabel: 'Next year',
+    prevMultiYearLabel: 'Previous {count} years',
+    nextMultiYearLabel: 'Next {count} years',
+    switchToMonthViewLabel: 'Change to month view',
+    switchToMultiYearViewLabel: 'Choose month and year',
+    cancelBtnLabel: 'Cancel',
+    setBtnLabel: 'Set',
+    rangeFromLabel: 'From',
+    rangeToLabel: 'To',
+    hour12AMLabel: 'AM',
+    hour12PMLabel: 'PM'
+};
+
+/**
+ * The labels of the picker. They are a signal: the picker shows a change of them at once.
+ *
+ * Give other labels with a subclass, on any level:
+ * ```typescript
+ * class FrenchIntl extends OwlDateTimeIntl {
+ *     override readonly labels = signal({ ...OWL_DATE_TIME_DEFAULT_LABELS, cancelBtnLabel: 'Annuler' });
+ * }
+ * // providers: [{ provide: OwlDateTimeIntl, useClass: FrenchIntl }]
+ * ```
+ * Change them while the application runs, e.g. with the language:
+ * `intl.labels.set(FRENCH_LABELS)`, or `intl.labels.update(labels => ({ ...labels, cancelBtnLabel: 'Annuler' }))`.
+ */
+@Injectable({ providedIn: 'root' })
+export class OwlDateTimeIntl {
+    /** The labels of the picker */
+    readonly labels = signal<OwlDateTimeLabels>(OWL_DATE_TIME_DEFAULT_LABELS);
 }

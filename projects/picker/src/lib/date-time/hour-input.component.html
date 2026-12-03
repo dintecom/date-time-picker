@@ -8,10 +8,10 @@
     [min]="0"
     [max]="23"
     [step]="step()"
-    [inputLabel]="'Hour'"
+    [inputLabel]="pickerIntl.labels().hourInputLabel"
     (inputChange)="setValueViaInput($event)"
     (valueChange)="setValue($event)"
-></owl-date-time-timer-box>
+/>
 
 @if (hour12Timer()) {
     <div class="owl-dt-timer-hour12">

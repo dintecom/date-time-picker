@@ -1,52 +1,52 @@
 <owl-date-time-timer-box
-    [upBtnAriaLabel]="upHourButtonLabel"
-    [downBtnAriaLabel]="downHourButtonLabel"
+    [upBtnAriaLabel]="pickerIntl.labels().upHourLabel"
+    [downBtnAriaLabel]="pickerIntl.labels().downHourLabel"
     [upBtnDisabled]="!upHourEnabled()"
     [downBtnDisabled]="!downHourEnabled()"
-    [boxValue]="hourBoxValue"
-    [value]="hourValue"
+    [boxValue]="hourBoxValue()"
+    [value]="hourValue()"
     [min]="0"
     [max]="23"
     [step]="stepHour()"
     [wrap]="wrapTimer()"
     [inputDebounce]="timerInputDebounce()"
-    [inputLabel]="'Hour'"
+    [inputLabel]="pickerIntl.labels().hourInputLabel"
     (inputChange)="setHourValueViaInput($event)"
     (valueChange)="setHourValue($event)"
-></owl-date-time-timer-box>
+/>
 <owl-date-time-timer-box
     [showDivider]="true"
-    [upBtnAriaLabel]="upMinuteButtonLabel"
-    [downBtnAriaLabel]="downMinuteButtonLabel"
+    [upBtnAriaLabel]="pickerIntl.labels().upMinuteLabel"
+    [downBtnAriaLabel]="pickerIntl.labels().downMinuteLabel"
     [upBtnDisabled]="!upMinuteEnabled()"
     [downBtnDisabled]="!downMinuteEnabled()"
-    [value]="minuteValue"
+    [value]="minuteValue()"
     [min]="0"
     [max]="59"
     [step]="stepMinute()"
     [wrap]="wrapTimer()"
     [inputDebounce]="timerInputDebounce()"
-    [inputLabel]="'Minute'"
+    [inputLabel]="pickerIntl.labels().minuteInputLabel"
     (inputChange)="setMinuteValue($event)"
     (valueChange)="setMinuteValue($event)"
-></owl-date-time-timer-box>
+/>
 @if (showSecondsTimer()) {
     <owl-date-time-timer-box
         [showDivider]="true"
-        [upBtnAriaLabel]="upSecondButtonLabel"
-        [downBtnAriaLabel]="downSecondButtonLabel"
+        [upBtnAriaLabel]="pickerIntl.labels().upSecondLabel"
+        [downBtnAriaLabel]="pickerIntl.labels().downSecondLabel"
         [upBtnDisabled]="!upSecondEnabled()"
         [downBtnDisabled]="!downSecondEnabled()"
-        [value]="secondValue"
+        [value]="secondValue()"
         [min]="0"
         [max]="59"
         [step]="stepSecond()"
         [wrap]="wrapTimer()"
         [inputDebounce]="timerInputDebounce()"
-        [inputLabel]="'Second'"
+        [inputLabel]="pickerIntl.labels().secondInputLabel"
         (inputChange)="setSecondValue($event)"
         (valueChange)="setSecondValue($event)"
-    ></owl-date-time-timer-box>
+    />
 }
 @if (hour12Timer()) {
     <div class="owl-dt-timer-hour12">
@@ -57,7 +57,7 @@
             (click)="setMeridiem($event)"
         >
             <span class="owl-dt-control-button-content" tabindex="-1">
-                {{ hour12ButtonLabel }}
+                {{ hour12ButtonLabel() }}
             </span>
         </button>
     </div>
