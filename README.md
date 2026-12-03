@@ -54,9 +54,9 @@ A date adapter is the only provider the library needs. Add it to the application
 ```typescript
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideOwlNativeDateTime } from '@dintecom/ngx-datetime-picker';
-import { AppComponent } from './app/app.component';
+import { App } from './app/app';
 
-bootstrapApplication(AppComponent, {
+bootstrapApplication(App, {
   providers: [
     provideOwlNativeDateTime(),
     //...
@@ -72,18 +72,18 @@ Then import the components and directives where they are used:
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
-  OwlDateTimeComponent,
-  OwlDateTimeTriggerDirective,
-  OwlDateTimeInputDirective
+  OwlDateTime,
+  OwlDateTimeTrigger,
+  OwlDateTimeInput
 } from '@dintecom/ngx-datetime-picker';
 
 @Component({
   selector: 'app-example',
   imports: [
     FormsModule,
-    OwlDateTimeComponent,
-    OwlDateTimeTriggerDirective,
-    OwlDateTimeInputDirective
+    OwlDateTime,
+    OwlDateTimeTrigger,
+    OwlDateTimeInput
   ],
   template: `
     <input
@@ -94,7 +94,7 @@ import {
     <owl-date-time #dt1></owl-date-time>
   `
 })
-export class ExampleComponent {
+export class Example {
   selectedDate = new Date();
 }
 ```
@@ -125,8 +125,8 @@ and you could learn more about those from [demo page](https://danielykpan.github
 The inputs of the components and directives are signal inputs, and so is their state read from the code:
 
 ```typescript
-readonly picker = viewChild.required<OwlDateTimeComponent<Date>>('dt1');
-readonly input = viewChild.required(OwlDateTimeInputDirective);
+readonly picker = viewChild.required<OwlDateTime<Date>>('dt1');
+readonly input = viewChild.required(OwlDateTimeInput);
 
 isOpen = computed(() => this.picker().isOpen());
 value = computed(() => this.input().currentValue());
@@ -234,7 +234,7 @@ The default of an input marked **global** comes from the [global options](#globa
 
 | Name                | Type                                      | Default             | Description                                                                                                                                                                                                                                                                                                                        |
 | :------------------ | :---------------------------------------- | :------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `owlDateTime`       | `OwlDateTimeComponent<T>`                 | required            | The date time picker that this input is associated with.                                                                                                                                                                                                                                                                           |
+| `owlDateTime`       | `OwlDateTime<T>`                 | required            | The date time picker that this input is associated with.                                                                                                                                                                                                                                                                           |
 | `owlDateTimeFilter` | `( date: T)=>boolean `                    | `null`              | A function to filter date time.                                                                                                                                                                                                                                                                                                    |
 | `disabled`          | boolean                                   | `false`             | Whether the input is disabled. A form control disables it too, `isDisabled()` gives the state.                                                                                                                                                                                                                                    |
 | `min`               | `<T>`                                     | `null`              | The minimum valid date time. With `strictFormat`: 1000-01-01 by default.                                                                                                                                                                                                                                                           |
@@ -257,7 +257,7 @@ The default of an input marked **global** comes from the [global options](#globa
 
 | Name                 | Type                      | Default            | Description                                                                          |
 | :------------------- | :------------------------ | :----------------- | :----------------------------------------------------------------------------------- |
-| `owlDateTimeTrigger` | `OwlDateTimeComponent<T>` | `null`             | The date time picker that this trigger is associated with.                           |
+| `owlDateTimeTrigger` | `OwlDateTime<T>` | `null`             | The date time picker that this trigger is associated with.                           |
 | `disabled`           | boolean                   | the picker's state | Whether the trigger is disabled. When not set, it follows the state of the picker.   |
 
 ## Properties for `owl-date-time-inline`

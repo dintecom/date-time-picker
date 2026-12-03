@@ -1,0 +1,242 @@
+import {
+    booleanAttribute,
+    computed,
+    Directive,
+    inject,
+    input,
+    numberAttribute,
+    OutputEmitterRef,
+    Signal
+} from '@angular/core';
+import { DateTimeAdapter, injectDateTimeAdapter } from './adapter/date-time-adapter';
+import { injectDateTimeFormats } from './adapter/date-time-format';
+import { OWL_DATE_TIME_OPTIONS } from './options';
+
+let nextUniqueId = 0;
+
+export type PickerType = 'both' | 'calendar' | 'timer';
+
+export type PickerMode = 'popup' | 'dialog' | 'inline';
+
+export type SelectMode = 'single' | 'range' | 'rangeFrom' | 'rangeTo';
+
+/** The views of the calendar */
+export const DateView = {
+    MONTH: 'month',
+    YEAR: 'year',
+    MULTI_YEARS: 'multi-years'
+} as const;
+
+/** A view of the calendar: 'month', 'year' or 'multi-years' */
+export type DateViewType = (typeof DateView)[keyof typeof DateView];
+export type DateView = DateViewType;
+
+/**
+ * The transform of a number input: a value that is not a number gives the fallback.
+ * @docs-private
+ */
+export function numberInput(fallback: number): (value: unknown) => number {
+    return value => numberAttribute(value, fallback);
+}
+
+/**
+ * The transform of a date input: the adapter deserializes the value, anything but a valid date gives null.
+ * @docs-private
+ */
+export function dateInput<T>(adapter: DateTimeAdapter<T>): (value: unknown) => T | null {
+    return value => adapter.getValidDateOrNull(adapter.deserialize(value));
+}
+
+/**
+ * The transform of the firstDayOfWeek inputs: a day from 0 (Sunday) to 6 (Saturday),
+ * anything else gives null, the first day of the locale.
+ * @docs-private
+ */
+export function firstDayOfWeekInput(value: unknown): number | null {
+    if (value === null || value === undefined || value === '') {
+        return null;
+    }
+    const day = numberAttribute(value, NaN);
+    return day >= 0 && day <= 6 ? day : null;
+}
+
+/**
+ * The transform of the selectMode inputs: it rejects an unknown mode.
+ * @docs-private
+ */
+export function selectModeInput(mode: SelectMode): SelectMode {
+    if (mode !== 'single' && mode !== 'range' && mode !== 'rangeFrom' && mode !== 'rangeTo') {
+        throw Error('OwlDateTimeBase Error: invalid selectMode value!');
+    }
+    return mode;
+}
+
+/**
+ * The base of owl-date-time and owl-date-time-inline: the inputs they share and what the container reads.
+ * The inputs that have a global option take their default from it, see provideOwlDateTime.
+ */
+@Directive()
+export abstract class OwlDateTimeBase<T> {
+    /** The options of the level the picker is on */
+    protected readonly options = inject(OWL_DATE_TIME_OPTIONS);
+
+    protected readonly dateTimeAdapter = injectDateTimeAdapter<T>();
+
+    protected readonly dateTimeFormats = injectDateTimeFormats();
+
+    /** Deserializes the value of a date input: a valid date or null */
+    protected readonly toDate = dateInput(this.dateTimeAdapter);
+
+    /** Whether to show the second's timer. Global option. */
+    readonly showSecondsTimer = input(this.options.showSecondsTimer, { transform: booleanAttribute });
+
+    /** Whether the timer is in hour12 format. Global option. */
+    readonly hour12Timer = input(this.options.hour12Timer, { transform: booleanAttribute });
+
+    /** The view that the calendar should start in. */
+    readonly startView = input<DateViewType>(DateView.MONTH);
+
+    /** Whether to show calendar weeks in the calendar. Global option. */
+    readonly showCalendarWeeks = input(this.options.showCalendarWeeks, { transform: booleanAttribute });
+
+    /** Whether to show only the year and multi-year views. */
+    readonly yearOnly = input(false, { transform: booleanAttribute });
+
+    /** Whether to show only the multi-year view. */
+    readonly multiyearOnly = input(false, { transform: booleanAttribute });
+
+    /** Hours to change per step. Global option. */
+    readonly stepHour = input(this.options.stepHour, { transform: numberInput(this.options.stepHour) });
+
+    /** Minutes to change per step. Global option. */
+    readonly stepMinute = input(this.options.stepMinute, { transform: numberInput(this.options.stepMinute) });
+
+    /** Seconds to change per step. Global option. */
+    readonly stepSecond = input(this.options.stepSecond, { transform: numberInput(this.options.stepSecond) });
+
+    /**
+     * Whether the hour, minute and second boxes go from the max to the min and back (59 → 0)
+     * instead of carrying over to the next hour or day. Global option.
+     */
+    readonly wrapTimer = input(this.options.wrapTimer, { transform: booleanAttribute });
+
+    /**
+     * Milliseconds the hour, minute and second boxes wait after typing before applying the value,
+     * 0 applies it at once. Global option.
+     */
+    readonly timerInputDebounce = input(this.options.timerInputDebounce, {
+        transform: numberInput(this.options.timerInputDebounce)
+    });
+
+    /** The first day of week: 0 is Sunday, 6 is Saturday, null takes it from the locale. Global option. */
+    readonly firstDayOfWeek = input<number | null, unknown>(this.options.firstDayOfWeek, {
+        transform: firstDayOfWeekInput
+    });
+
+    /** Whether to hide dates in other months at the start or end of the current month. Global option. */
+    readonly hideOtherMonths = input(this.options.hideOtherMonths, { transform: booleanAttribute });
+
+    /**
+     * For the range mode: when false, an inverted range ('from' after 'to' or 'to' before 'from')
+     * is corrected on every change by setting both ends to the same value. When true, it is corrected only
+     * when 'Set' is clicked or the other end is activated, so the time can be edited step by step.
+     * Global option.
+     */
+    readonly lazyValidation = input(this.options.lazyValidation, { transform: booleanAttribute });
+
+    readonly id = `owl-dt-picker-${nextUniqueId++}`;
+
+    abstract readonly pickerMode: Signal<PickerMode>;
+
+    abstract readonly pickerType: Signal<PickerType>;
+
+    /** Whether the picker is disabled */
+    abstract readonly isDisabled: Signal<boolean>;
+
+    /** Whether the picker is open */
+    abstract readonly isOpen: Signal<boolean>;
+
+    /** The selected date while the picker is open */
+    abstract readonly selected: Signal<T | null>;
+
+    /** The selected dates while the picker is open, in the range modes */
+    abstract readonly selecteds: Signal<(T | null)[]>;
+
+    abstract readonly selectMode: Signal<SelectMode>;
+
+    /** The date the picker opens at: the startAt input, otherwise the value */
+    abstract readonly startDate: Signal<T | null>;
+
+    /** The date the range picker gives its 'to' time from: the endAt input, otherwise the 'to' value */
+    abstract readonly endDate: Signal<T | null>;
+
+    abstract readonly minDateTime: Signal<T | null>;
+
+    abstract readonly maxDateTime: Signal<T | null>;
+
+    abstract readonly dateTimeFilter: Signal<((date: T | null) => boolean) | null>;
+
+    abstract readonly yearSelected: OutputEmitterRef<T>;
+
+    abstract readonly monthSelected: OutputEmitterRef<T>;
+
+    abstract readonly dateSelected: OutputEmitterRef<T>;
+
+    abstract select(date: T | (T | null)[]): void;
+
+    /** The format the value is shown in: the one of the picker type, with the seconds when the timer has them */
+    readonly formatString = computed<unknown>(() => {
+        const formats = this.dateTimeFormats;
+        switch (this.pickerType()) {
+            case 'both':
+                return this.withSeconds(formats.fullPickerInput);
+            case 'calendar':
+                return formats.datePickerInput;
+            default:
+                return this.withSeconds(formats.timePickerInput);
+        }
+    });
+
+    get isInSingleMode(): boolean {
+        return this.selectMode() === 'single';
+    }
+
+    get isInRangeMode(): boolean {
+        return this.selectMode() !== 'single';
+    }
+
+    /** Whether the date time is selectable: it passes the filter and is between the min and the max */
+    dateTimeChecker(dateTime: T | null): boolean {
+        const filter = this.dateTimeFilter();
+        const min = this.minDateTime();
+        const max = this.maxDateTime();
+        return (
+            !!dateTime &&
+            (!filter || filter(dateTime)) &&
+            (!min || this.dateTimeAdapter.compare(dateTime, min) >= 0) &&
+            (!max || this.dateTimeAdapter.compare(dateTime, max) <= 0)
+        );
+    }
+
+    /** Emits the year selected in the multi-year view. It is not a change of the selected date. */
+    selectYear(normalizedYear: T): void {
+        this.yearSelected.emit(normalizedYear);
+    }
+
+    /** Emits the month selected in the year view. It is not a change of the selected date. */
+    selectMonth(normalizedMonth: T): void {
+        this.monthSelected.emit(normalizedMonth);
+    }
+
+    /** Emits the date clicked in the month view */
+    selectDate(normalizedDate: T): void {
+        this.dateSelected.emit(normalizedDate);
+    }
+
+    /** Adds the seconds to a format of Intl options, a format of another kind (a string of a custom adapter) stays */
+    private withSeconds(format: unknown): unknown {
+        return this.showSecondsTimer() && format && typeof format === 'object'
+            ? { ...format, second: 'numeric' }
+            : format;
+    }
+}

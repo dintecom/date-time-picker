@@ -15,15 +15,15 @@ import {
 import { OutputRef } from '@angular/core';
 import { outputToObservable } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
-import { OwlCalendarComponent } from './lib/date-time/calendar.component';
-import { OwlMonthViewComponent } from './lib/date-time/calendar-month-view.component';
-import { OwlMultiYearViewComponent } from './lib/date-time/calendar-multi-year-view.component';
-import { OwlYearViewComponent } from './lib/date-time/calendar-year-view.component';
-import { OwlDateTimeInlineComponent } from './lib/date-time/date-time-inline.component';
-import { OwlDateTimeInputDirective } from './lib/date-time/date-time-picker-input.directive';
-import { OwlDateTimeTriggerDirective } from './lib/date-time/date-time-picker-trigger.directive';
-import { OwlDateTimeComponent } from './lib/date-time/date-time-picker.component';
-import { OwlTimerComponent } from './lib/date-time/timer.component';
+import { OwlCalendar } from './lib/date-time/calendar';
+import { OwlMonthView } from './lib/date-time/month-view';
+import { OwlMultiYearView } from './lib/date-time/multi-year-view';
+import { OwlYearView } from './lib/date-time/year-view';
+import { OwlDateTimeInline } from './lib/date-time/date-time-inline';
+import { OwlDateTimeInput } from './lib/date-time/date-time-input';
+import { OwlDateTimeTrigger } from './lib/date-time/date-time-trigger';
+import { OwlDateTime } from './lib/date-time/date-time';
+import { OwlTimer } from './lib/date-time/timer';
 
 /** The months of the native Date, for the dates of the specs */
 export const JAN = 0,
@@ -41,15 +41,15 @@ export const JAN = 0,
 
 /** The components and directives of the library, for the test components */
 export const OWL_DATE_TIME_IMPORTS = [
-    OwlDateTimeComponent,
-    OwlDateTimeInlineComponent,
-    OwlDateTimeInputDirective,
-    OwlDateTimeTriggerDirective,
-    OwlCalendarComponent,
-    OwlMonthViewComponent,
-    OwlYearViewComponent,
-    OwlMultiYearViewComponent,
-    OwlTimerComponent
+    OwlDateTime,
+    OwlDateTimeInline,
+    OwlDateTimeInput,
+    OwlDateTimeTrigger,
+    OwlCalendar,
+    OwlMonthView,
+    OwlYearView,
+    OwlMultiYearView,
+    OwlTimer
 ] as const;
 
 /**

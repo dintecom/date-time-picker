@@ -1,11 +1,11 @@
 import { Provider } from '@angular/core';
-import { DateTimeAdapter } from '../date-time-adapter.class';
-import { UnixTimestampDateTimeAdapter } from './unix-timestamp-date-time-adapter.class';
-import { mergeOwlDateTimeFormats, OWL_DATE_TIME_FORMATS } from '../date-time-format.class';
+import { DateTimeAdapter } from '../date-time-adapter';
+import { UnixTimestampDateTimeAdapter } from './unix-timestamp-date-time-adapter';
+import { mergeOwlDateTimeFormats, OWL_DATE_TIME_FORMATS } from '../date-time-format';
 import {
     OWL_UNIX_TIMESTAMP_DATE_TIME_FORMATS,
     OwlUnixTimestampDateTimeFormats
-} from './unix-timestamp-date-time-format.class';
+} from './unix-timestamp-date-time-format';
 
 /**
  * Provides the adapter for the Unix timestamps (milliseconds) and its formats.
@@ -15,7 +15,7 @@ import {
  *
  * @example
  * ```typescript
- * bootstrapApplication(AppComponent, {
+ * bootstrapApplication(App, {
  *   providers: [provideOwlUnixTimestampDateTime()]
  * });
  * ```

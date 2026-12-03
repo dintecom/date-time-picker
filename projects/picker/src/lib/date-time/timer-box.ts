@@ -1,0 +1,176 @@
+import {
+    afterNextRender,
+    booleanAttribute,
+    Component,
+    ElementRef,
+    inject,
+    Injector,
+    input,
+    output,
+    viewChild
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { coerceNumberProperty } from '@angular/cdk/coercion';
+import { of, Subject, timer } from 'rxjs';
+import { debounce } from 'rxjs/operators';
+import { numberInput } from './date-time-base';
+import { OWL_DATE_TIME_OPTIONS } from './options';
+
+/** A box of the timer: the hours, the minutes or the seconds with the arrows to step them */
+@Component({
+    selector: 'owl-date-time-timer-box',
+    exportAs: 'owlDateTimeTimerBox',
+    templateUrl: './timer-box.html',
+    host: {
+        class: 'owl-dt-timer-box'
+    }
+})
+export class OwlTimerBox {
+    private readonly options = inject(OWL_DATE_TIME_OPTIONS);
+    private readonly injector = inject(Injector);
+
+    readonly showDivider = input(false);
+
+    readonly upBtnAriaLabel = input<string>();
+
+    readonly upBtnDisabled = input<boolean>();
+
+    readonly downBtnAriaLabel = input<string>();
+
+    readonly downBtnDisabled = input<boolean>();
+
+    /** The value the box shows when it is not the value itself: the hour of the 12-hour clock */
+    readonly boxValue = input<number>();
+
+    readonly value = input<number>();
+
+    readonly min = input.required<number>();
+
+    readonly max = input.required<number>();
+
+    readonly step = input(1);
+
+    /** Whether the value goes from the max to the min and back. Defaults to the wrapTimer global option. */
+    readonly wrap = input(this.options.wrapTimer, { transform: booleanAttribute });
+
+    /**
+     * Milliseconds to wait after typing before applying the value, 0 applies it at once.
+     * Defaults to the timerInputDebounce global option.
+     */
+    readonly inputDebounce = input(this.options.timerInputDebounce, {
+        transform: numberInput(this.options.timerInputDebounce)
+    });
+
+    readonly inputLabel = input<string>();
+
+    /** Emits the value the arrows, the arrow keys or the wheel step to */
+    readonly valueChange = output<number>();
+
+    /** Emits the typed value */
+    readonly inputChange = output<number>();
+
+    private readonly valueInput = viewChild.required<ElementRef<HTMLInputElement>>('valueInput');
+
+    /** The typed texts, applied after the debounce */
+    private readonly inputStream = new Subject<string>();
+
+    private hasFocus = false;
+
+    /** Whether the user typed into the box: the typed text is shown as is until the focus leaves */
+    private editing = false;
+
+    protected get displayValue(): string {
+        if (this.hasFocus && this.editing) {
+            // The text the user is typing is not reformatted
+            return this.valueInput().nativeElement.value;
+        }
+
+        const value = this.boxValue() || this.value();
+        if (value === null || value === undefined || isNaN(value)) {
+            return '';
+        }
+        return value < 10 ? '0' + value : String(value);
+    }
+
+    constructor() {
+        this.inputStream
+            .pipe(
+                debounce(() => (this.inputDebounce() > 0 ? timer(this.inputDebounce()) : of(0))),
+                takeUntilDestroyed()
+            )
+            .subscribe(text => {
+                if (text) {
+                    this.updateValueViaInput(coerceNumberProperty(text, 0));
+                }
+            });
+    }
+
+    /** With wrap, past the max goes to the min (59 → 0), otherwise carries over to the larger unit. */
+    upBtnClicked(): void {
+        const value = this.stepBase + this.step();
+        this.updateValue(this.wrap() && value > this.max() ? this.min() : value);
+    }
+
+    /** With wrap, past the min goes to the max (0 → 59), otherwise carries over to the larger unit. */
+    downBtnClicked(): void {
+        const value = this.stepBase - this.step();
+        this.updateValue(this.wrap() && value < this.min() ? this.max() : value);
+    }
+
+    protected handleInputChange(text: string): void {
+        this.editing = true;
+        this.inputStream.next(text);
+    }
+
+    protected focusIn(): void {
+        this.hasFocus = true;
+        this.valueInput().nativeElement.select();
+    }
+
+    protected focusOut(text: string): void {
+        this.hasFocus = false;
+        this.editing = false;
+        if (text) {
+            this.updateValueViaInput(coerceNumberProperty(text, 0));
+        }
+    }
+
+    /** The wheel over the box steps the value instead of scrolling the page */
+    protected handleWheel(event: WheelEvent): void {
+        if (event.deltaY < 0 && !this.upBtnDisabled()) {
+            this.upBtnClicked();
+        } else if (event.deltaY > 0 && !this.downBtnDisabled()) {
+            this.downBtnClicked();
+        }
+        event.preventDefault();
+    }
+
+    /** The value the arrows step from: the typed number while it is not applied yet */
+    private get stepBase(): number {
+        if (this.editing) {
+            const typed = coerceNumberProperty(this.valueInput().nativeElement.value, NaN);
+            if (typed >= this.min() && typed <= this.max()) {
+                return typed;
+            }
+        }
+        return this.value() ?? this.min();
+    }
+
+    /** Applies the arrow buttons, keys or wheel: the box shows the new value even while focused */
+    private updateValue(value: number): void {
+        this.editing = false;
+        // Drop the typed text waiting for the debounce, the arrows already stepped from it
+        this.inputStream.next('');
+        this.valueChange.emit(value);
+        if (this.hasFocus) {
+            // Keep the new value selected, so typing replaces it
+            afterNextRender(() => this.valueInput().nativeElement.select(), { injector: this.injector });
+        }
+    }
+
+    private updateValueViaInput(value: number): void {
+        if (value >= this.min() && value <= this.max()) {
+            this.inputChange.emit(value);
+        }
+    }
+}

@@ -1,0 +1,119 @@
+import { booleanAttribute, Component, computed, forwardRef, inject, input, model } from '@angular/core';
+import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { OwlDateTimeIntl } from './date-time-intl';
+import { numberInput } from './date-time-base';
+import { OWL_DATE_TIME_OPTIONS } from './options';
+import { OwlTimerBox } from './timer-box';
+
+/** An input of an hour from 0 to 23, with the AM/PM button in the hour12Timer mode. A form control. */
+@Component({
+    selector: 'owl-hour-input',
+    exportAs: 'owlHourInput',
+    templateUrl: './hour-input.html',
+    imports: [OwlTimerBox],
+    host: {
+        class: 'owl-hour-input'
+    },
+    providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => OwlHourInput), multi: true }]
+})
+export class OwlHourInput implements ControlValueAccessor {
+    protected readonly pickerIntl = inject(OwlDateTimeIntl);
+    private readonly options = inject(OWL_DATE_TIME_OPTIONS);
+
+    readonly upBtnAriaLabel = input<string>();
+    readonly downBtnAriaLabel = input<string>();
+
+    /** The arrows go from the min to the max and back */
+    readonly min = input(0);
+    readonly max = input(23);
+
+    /** Hours to change per step. Defaults to the stepHour global option. */
+    readonly step = input(this.options.stepHour, { transform: numberInput(this.options.stepHour) });
+
+    /** Whether the input is in hour12 format. Defaults to the hour12Timer global option. */
+    readonly hour12Timer = input(this.options.hour12Timer, { transform: booleanAttribute });
+
+    /** The hour, from 0 to 23 */
+    readonly value = model<number>();
+
+    readonly disabled = model<boolean>();
+
+    protected readonly isPM = computed(() => (this.value() ?? 0) >= 12);
+
+    protected readonly hour12ButtonLabel = computed(() =>
+        this.isPM() ? this.pickerIntl.labels().hour12PMLabel : this.pickerIntl.labels().hour12AMLabel
+    );
+
+    /** The value the box shows: the hour of the 12-hour clock in the hour12Timer mode */
+    protected readonly boxValue = computed(() => {
+        const hours = this.value();
+        if (hours === undefined || !this.hour12Timer()) {
+            return hours;
+        }
+        if (hours === 0) {
+            return 12;
+        }
+        return hours > 12 ? hours - 12 : hours;
+    });
+
+    private onChange?: (value: number) => void;
+    private onTouched?: () => void;
+
+    /** Sets the typed hour: in the hour12Timer mode it is an hour of the 12-hour clock */
+    setValueViaInput(hours: number): void {
+        if (this.hour12Timer()) {
+            if (this.isPM() && hours >= 1 && hours <= 11) {
+                hours += 12;
+            } else if (!this.isPM() && hours === 12) {
+                hours = 0;
+            }
+        }
+        this.commitValue(hours);
+    }
+
+    /** Sets the hour the arrows step to: past the max it is the min, past the min it is the max */
+    setValue(hours: number): void {
+        if (hours < this.min()) {
+            this.commitValue(this.max());
+        } else if (hours > this.max()) {
+            this.commitValue(this.min());
+        } else {
+            this.commitValue(hours);
+        }
+    }
+
+    /** Toggles AM and PM: the hour moves by 12 */
+    setMeridian(): void {
+        const value = this.value();
+        if (value === undefined) {
+            return;
+        }
+        const hours = value + (this.isPM() ? -12 : 12);
+        if (hours >= 0 && hours <= 23) {
+            this.setValue(hours);
+        }
+    }
+
+    writeValue(value: number): void {
+        this.value.set(value);
+    }
+
+    registerOnChange(fn: (value: number) => void): void {
+        this.onChange = fn;
+    }
+
+    registerOnTouched(fn: () => void): void {
+        this.onTouched = fn;
+    }
+
+    setDisabledState(isDisabled: boolean): void {
+        this.disabled.set(isDisabled);
+    }
+
+    /** Sets the value from the user: the model emits it, and the form control takes it */
+    private commitValue(value: number): void {
+        this.value.set(value);
+        this.onChange?.(value);
+        this.onTouched?.();
+    }
+}

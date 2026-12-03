@@ -14,35 +14,35 @@ export { provideOwlUnixTimestampDateTime } from './lib/date-time/adapter/unix-ti
 export {
   OWL_DATE_TIME_LOCALE,
   DateTimeAdapter
-} from './lib/date-time/adapter/date-time-adapter.class';
-export { OWL_DATE_TIME_FORMATS } from './lib/date-time/adapter/date-time-format.class';
-export type { OwlDateTimeFormats } from './lib/date-time/adapter/date-time-format.class';
-export { NativeDateTimeAdapter } from './lib/date-time/adapter/native-date-time-adapter.class';
-export { OWL_NATIVE_DATE_TIME_FORMATS } from './lib/date-time/adapter/native-date-time-format.class';
-export type { OwlNativeDateTimeFormats } from './lib/date-time/adapter/native-date-time-format.class';
-export { UnixTimestampDateTimeAdapter } from './lib/date-time/adapter/unix-timestamp-adapter/unix-timestamp-date-time-adapter.class';
-export { OWL_UNIX_TIMESTAMP_DATE_TIME_FORMATS } from './lib/date-time/adapter/unix-timestamp-adapter/unix-timestamp-date-time-format.class';
-export type { OwlUnixTimestampDateTimeFormats } from './lib/date-time/adapter/unix-timestamp-adapter/unix-timestamp-date-time-format.class';
+} from './lib/date-time/adapter/date-time-adapter';
+export { OWL_DATE_TIME_FORMATS } from './lib/date-time/adapter/date-time-format';
+export type { OwlDateTimeFormats } from './lib/date-time/adapter/date-time-format';
+export { NativeDateTimeAdapter } from './lib/date-time/adapter/native-date-time-adapter';
+export { OWL_NATIVE_DATE_TIME_FORMATS } from './lib/date-time/adapter/native-date-time-format';
+export type { OwlNativeDateTimeFormats } from './lib/date-time/adapter/native-date-time-format';
+export { UnixTimestampDateTimeAdapter } from './lib/date-time/adapter/unix-timestamp-adapter/unix-timestamp-date-time-adapter';
+export { OWL_UNIX_TIMESTAMP_DATE_TIME_FORMATS } from './lib/date-time/adapter/unix-timestamp-adapter/unix-timestamp-date-time-format';
+export type { OwlUnixTimestampDateTimeFormats } from './lib/date-time/adapter/unix-timestamp-adapter/unix-timestamp-date-time-format';
 
 // Labels
-export { OwlDateTimeIntl, OWL_DATE_TIME_DEFAULT_LABELS } from './lib/date-time/date-time-picker-intl.service';
-export type { OwlDateTimeLabels } from './lib/date-time/date-time-picker-intl.service';
+export { OwlDateTimeIntl, OWL_DATE_TIME_DEFAULT_LABELS } from './lib/date-time/date-time-intl';
+export type { OwlDateTimeLabels } from './lib/date-time/date-time-intl';
 
 // Components and directives
-export { OwlDateTimeComponent } from './lib/date-time/date-time-picker.component';
-export { OwlDateTimeInlineComponent } from './lib/date-time/date-time-inline.component';
-export { OwlDateTimeInputDirective } from './lib/date-time/date-time-picker-input.directive';
-export type { OwlDateTimeInputEvent } from './lib/date-time/date-time-picker-input.directive';
-export { OwlDateTimeTriggerDirective } from './lib/date-time/date-time-picker-trigger.directive';
-export { OwlCalendarComponent } from './lib/date-time/calendar.component';
-export { OwlMonthViewComponent } from './lib/date-time/calendar-month-view.component';
-export { OwlYearViewComponent } from './lib/date-time/calendar-year-view.component';
-export { OwlMultiYearViewComponent } from './lib/date-time/calendar-multi-year-view.component';
-export { OwlCalendarBodyComponent, CalendarCell } from './lib/date-time/calendar-body.component';
-export { OwlTimerComponent } from './lib/date-time/timer.component';
-export { OwlTimerBoxComponent } from './lib/date-time/timer-box.component';
-export { OwlHourInputComponent } from './lib/date-time/hour-input.component';
+export { OwlDateTime } from './lib/date-time/date-time';
+export { OwlDateTimeInline } from './lib/date-time/date-time-inline';
+export { OwlDateTimeInput } from './lib/date-time/date-time-input';
+export type { OwlDateTimeInputEvent } from './lib/date-time/date-time-input';
+export { OwlDateTimeTrigger } from './lib/date-time/date-time-trigger';
+export { OwlCalendar } from './lib/date-time/calendar';
+export { OwlMonthView } from './lib/date-time/month-view';
+export { OwlYearView } from './lib/date-time/year-view';
+export { OwlMultiYearView } from './lib/date-time/multi-year-view';
+export { OwlCalendarBody, CalendarCell } from './lib/date-time/calendar-body';
+export { OwlTimer } from './lib/date-time/timer';
+export { OwlTimerBox } from './lib/date-time/timer-box';
+export { OwlHourInput } from './lib/date-time/hour-input';
 
 // Types
-export { DateView } from './lib/date-time/date-time.class';
-export type { PickerType, PickerMode, SelectMode, DateViewType } from './lib/date-time/date-time.class';
+export { DateView } from './lib/date-time/date-time-base';
+export type { PickerType, PickerMode, SelectMode, DateViewType } from './lib/date-time/date-time-base';

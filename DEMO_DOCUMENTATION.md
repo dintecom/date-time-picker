@@ -29,7 +29,7 @@ npx ng build
 
 ### 1. 📅 Basic Usage
 
-**Location:** `src/app/demos/basic-usage.component.ts`
+**Location:** `src/app/demos/basic-usage.ts`
 
 Demonstrates the simplest use cases:
 - **Date Picker Only** - Select dates without time
@@ -58,7 +58,7 @@ Demonstrates the simplest use cases:
 
 ### 2. 📊 Range Selection
 
-**Location:** `src/app/demos/range-selection.component.ts`
+**Location:** `src/app/demos/range-selection.ts`
 
 Shows how to select date ranges:
 - **Full Range** - Select start and end dates
@@ -87,7 +87,7 @@ Shows how to select date ranges:
 
 ### 3. 📌 Inline Picker
 
-**Location:** `src/app/demos/inline-picker.component.ts`
+**Location:** `src/app/demos/inline-picker.ts`
 
 Demonstrates always-visible pickers:
 - **Inline Date Picker** - Calendar always visible
@@ -113,7 +113,7 @@ Demonstrates always-visible pickers:
 
 ### 4. ⚙️ Advanced Configuration
 
-**Location:** `src/app/demos/advanced-config.component.ts`
+**Location:** `src/app/demos/advanced-config.ts`
 
 Advanced features and restrictions:
 - **Min/Max Dates** - Restrict selectable date range
@@ -160,7 +160,7 @@ weekdayFilter = (d: Date): boolean => {
 
 ### 5. 📡 Events & Callbacks
 
-**Location:** `src/app/demos/events-callbacks.component.ts`
+**Location:** `src/app/demos/events-callbacks.ts`
 
 Monitor picker events in real-time:
 - **All Events** - Complete event logging
@@ -195,7 +195,7 @@ Monitor picker events in real-time:
 
 ### 6. 🎈 Picker Modes
 
-**Location:** `src/app/demos/picker-modes.component.ts`
+**Location:** `src/app/demos/picker-modes.ts`
 
 Different display modes:
 - **Popup Mode** - Attached to input (default)
@@ -232,7 +232,7 @@ Different display modes:
 
 ### 7. 🎨 Custom Options
 
-**Location:** `src/app/demos/custom-options.component.ts`
+**Location:** `src/app/demos/custom-options.ts`
 
 Global configuration and customization:
 - **Multi-Year Grid** - Configure years per row/total rows
@@ -248,7 +248,7 @@ import {
   provideOwlNativeDateTime
 } from '@dintecom/ngx-datetime-picker';
 
-bootstrapApplication(AppComponent, {
+bootstrapApplication(App, {
   providers: [
     provideOwlNativeDateTime(),
     provideOwlDateTime({
@@ -274,7 +274,7 @@ bootstrapApplication(AppComponent, {
 
 ### 8. 💬 Dialog Configuration
 
-**Location:** `src/app/demos/dialog-config.component.ts`
+**Location:** `src/app/demos/dialog-config.ts`
 
 Scroll strategies, backdrop styling, and panel customization:
 - **Popup vs Dialog** - Compare the two modes side by side
@@ -290,7 +290,7 @@ import { Overlay } from '@angular/cdk/overlay';
 import { provideOwlDateTime, provideOwlNativeDateTime } from '@dintecom/ngx-datetime-picker';
 
 // Custom scroll strategy of the popups: a factory, inject() works in it
-bootstrapApplication(AppComponent, {
+bootstrapApplication(App, {
   providers: [
     provideOwlNativeDateTime(),
     provideOwlDateTime({
@@ -335,7 +335,7 @@ bootstrapApplication(AppComponent, {
 
 ### 9. 🌍 Localization & Internationalization
 
-**Location:** `src/app/demos/localization.component.ts`
+**Location:** `src/app/demos/localization.ts`
 
 Multi-language support with translated UI labels and RTL languages:
 - **Locale Selector** - Switch between languages dynamically
@@ -379,7 +379,7 @@ export class FrenchIntl extends OwlDateTimeIntl {
 // Global configuration in main.ts
 import { OwlDateTimeIntl } from '@dintecom/ngx-datetime-picker';
 
-bootstrapApplication(AppComponent, {
+bootstrapApplication(App, {
   providers: [
     provideOwlNativeDateTime(),
     { provide: OwlDateTimeIntl, useClass: FrenchIntl }
@@ -426,7 +426,7 @@ const FRENCH_LABELS: OwlDateTimeLabels = {
   // ... all the other labels
 };
 
-export class MyComponent {
+export class Example {
   private dateAdapter = inject(DateTimeAdapter<Date>);
   private intl = inject(OwlDateTimeIntl);
 
@@ -506,7 +506,7 @@ export class ArabicIntl extends OwlDateTimeIntl {
 
 ### 10. 🔄 Date Adapters & Formats
 
-**Location:** `src/app/demos/adapters.component.ts`
+**Location:** `src/app/demos/adapters.ts`
 
 Different date implementations and custom formats:
 - **Native Date Adapter** - JavaScript Date objects (default)
@@ -519,7 +519,7 @@ Different date implementations and custom formats:
 ```typescript
 import { provideOwlNativeDateTime } from '@dintecom/ngx-datetime-picker';
 
-bootstrapApplication(AppComponent, {
+bootstrapApplication(App, {
   providers: [
     provideOwlNativeDateTime()
   ]
@@ -530,7 +530,7 @@ bootstrapApplication(AppComponent, {
 ```typescript
 import { provideOwlUnixTimestampDateTime } from '@dintecom/ngx-datetime-picker';
 
-bootstrapApplication(AppComponent, {
+bootstrapApplication(App, {
   providers: [
     provideOwlUnixTimestampDateTime() // Instead of provideOwlNativeDateTime()
   ]
@@ -550,7 +550,7 @@ const customFormats: Partial<OwlNativeDateTimeFormats> = {
   datePickerInput: { year: 'numeric', month: 'short', day: 'numeric' }
 };
 
-bootstrapApplication(AppComponent, {
+bootstrapApplication(App, {
   providers: [
     provideOwlNativeDateTime(customFormats)
   ]

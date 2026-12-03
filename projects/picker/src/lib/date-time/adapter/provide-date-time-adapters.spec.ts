@@ -3,13 +3,13 @@
  */
 
 import { TestBed } from '@angular/core/testing';
-import { DateTimeAdapter } from './date-time-adapter.class';
-import { OWL_DATE_TIME_FORMATS } from './date-time-format.class';
-import { NativeDateTimeAdapter } from './native-date-time-adapter.class';
-import { OWL_NATIVE_DATE_TIME_FORMATS } from './native-date-time-format.class';
+import { DateTimeAdapter } from './date-time-adapter';
+import { OWL_DATE_TIME_FORMATS } from './date-time-format';
+import { NativeDateTimeAdapter } from './native-date-time-adapter';
+import { OWL_NATIVE_DATE_TIME_FORMATS } from './native-date-time-format';
 import { provideOwlNativeDateTime } from './provide-native-date-time';
-import { UnixTimestampDateTimeAdapter } from './unix-timestamp-adapter/unix-timestamp-date-time-adapter.class';
-import { OWL_UNIX_TIMESTAMP_DATE_TIME_FORMATS } from './unix-timestamp-adapter/unix-timestamp-date-time-format.class';
+import { UnixTimestampDateTimeAdapter } from './unix-timestamp-adapter/unix-timestamp-date-time-adapter';
+import { OWL_UNIX_TIMESTAMP_DATE_TIME_FORMATS } from './unix-timestamp-adapter/unix-timestamp-date-time-format';
 import { provideOwlUnixTimestampDateTime } from './unix-timestamp-adapter/provide-unix-timestamp-date-time';
 
 describe('adapter providers', () => {

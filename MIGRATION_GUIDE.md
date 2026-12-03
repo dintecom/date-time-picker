@@ -34,8 +34,27 @@ bootstrapApplication(AppComponent, {
 });
 ```
 
-The components and directives are standalone: import `OwlDateTimeComponent`, `OwlDateTimeInputDirective`,
-`OwlDateTimeTriggerDirective`, `OwlDateTimeInlineComponent` and the others where they are used.
+The components and directives are standalone: import `OwlDateTime`, `OwlDateTimeInput`,
+`OwlDateTimeTrigger`, `OwlDateTimeInline` and the others where they are used.
+
+Their classes are named after the style guide of Angular, without the type suffix:
+
+| Before                          | After                  |
+| :------------------------------ | :--------------------- |
+| `OwlDateTimeComponent`          | `OwlDateTime`          |
+| `OwlDateTimeInlineComponent`    | `OwlDateTimeInline`    |
+| `OwlDateTimeInputDirective`     | `OwlDateTimeInput`     |
+| `OwlDateTimeTriggerDirective`   | `OwlDateTimeTrigger`   |
+| `OwlCalendarComponent`          | `OwlCalendar`          |
+| `OwlMonthViewComponent`         | `OwlMonthView`         |
+| `OwlYearViewComponent`          | `OwlYearView`          |
+| `OwlMultiYearViewComponent`     | `OwlMultiYearView`     |
+| `OwlCalendarBodyComponent`      | `OwlCalendarBody`      |
+| `OwlTimerComponent`             | `OwlTimer`             |
+| `OwlTimerBoxComponent`          | `OwlTimerBox`          |
+| `OwlHourInputComponent`         | `OwlHourInput`         |
+
+The selectors, the `exportAs` names, the inputs and the outputs stay.
 
 | Removed                                                                 | Use instead                                                    |
 | :---------------------------------------------------------------------- | :------------------------------------------------------------- |

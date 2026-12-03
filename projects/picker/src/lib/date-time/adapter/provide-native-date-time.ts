@@ -1,8 +1,8 @@
 import { Provider } from '@angular/core';
-import { DateTimeAdapter } from './date-time-adapter.class';
-import { NativeDateTimeAdapter } from './native-date-time-adapter.class';
-import { mergeOwlDateTimeFormats, OWL_DATE_TIME_FORMATS } from './date-time-format.class';
-import { OWL_NATIVE_DATE_TIME_FORMATS, OwlNativeDateTimeFormats } from './native-date-time-format.class';
+import { DateTimeAdapter } from './date-time-adapter';
+import { NativeDateTimeAdapter } from './native-date-time-adapter';
+import { mergeOwlDateTimeFormats, OWL_DATE_TIME_FORMATS } from './date-time-format';
+import { OWL_NATIVE_DATE_TIME_FORMATS, OwlNativeDateTimeFormats } from './native-date-time-format';
 
 /**
  * Provides the adapter for the native JavaScript `Date` and its formats.
@@ -12,7 +12,7 @@ import { OWL_NATIVE_DATE_TIME_FORMATS, OwlNativeDateTimeFormats } from './native
  *
  * @example
  * ```typescript
- * bootstrapApplication(AppComponent, {
+ * bootstrapApplication(App, {
  *   providers: [
  *     provideOwlNativeDateTime({ datePickerInput: { year: 'numeric', month: 'short', day: 'numeric' } })
  *   ]

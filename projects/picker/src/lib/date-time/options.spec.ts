@@ -14,15 +14,15 @@ import {
     Overlay,
     ScrollStrategy
 } from '@angular/cdk/overlay';
-import { OwlDateTimeInputDirective } from './date-time-picker-input.directive';
-import { OwlDateTimeComponent } from './date-time-picker.component';
-import { OwlDateTimeInlineComponent } from './date-time-inline.component';
-import { OwlCalendarComponent } from './calendar.component';
-import { OwlTimerComponent } from './timer.component';
-import { OwlTimerBoxComponent } from './timer-box.component';
-import { OwlHourInputComponent } from './hour-input.component';
-import { OwlMonthViewComponent } from './calendar-month-view.component';
-import { OwlDateTimeTriggerDirective } from './date-time-picker-trigger.directive';
+import { OwlDateTimeInput } from './date-time-input';
+import { OwlDateTime } from './date-time';
+import { OwlDateTimeInline } from './date-time-inline';
+import { OwlCalendar } from './calendar';
+import { OwlTimer } from './timer';
+import { OwlTimerBox } from './timer-box';
+import { OwlHourInput } from './hour-input';
+import { OwlMonthView } from './month-view';
+import { OwlDateTimeTrigger } from './date-time-trigger';
 import { provideOwlNativeDateTime } from './adapter/provide-native-date-time';
 import {
     defaultOwlDateTimeOptions,
@@ -32,17 +32,17 @@ import {
 } from './options';
 
 const TEMPLATE = `<input [owlDateTime]="d"><owl-date-time #d></owl-date-time>`;
-const IMPORTS = [OwlDateTimeInputDirective, OwlDateTimeComponent];
+const IMPORTS = [OwlDateTimeInput, OwlDateTime];
 
 @Component({ template: TEMPLATE, imports: IMPORTS })
-class PlainComponent {}
+class Plain {}
 
 @Component({
     template: TEMPLATE,
     imports: IMPORTS,
     providers: [provideOwlDateTime({ wrapTimer: true, multiYear: { yearRows: 5 } })]
 })
-class PageOptionsComponent {}
+class PageOptions {}
 
 @Component({
     template: `
@@ -52,7 +52,7 @@ class PageOptionsComponent {}
     imports: IMPORTS,
     providers: [provideOwlDateTime({ wrapTimer: true, stepMinute: 15 })]
 })
-class InputsComponent {
+class Inputs {
     readonly strategy: ScrollStrategy = inject(Overlay).scrollStrategies.noop();
 }
 
@@ -65,7 +65,7 @@ class InputsComponent {
         })
     ]
 })
-class PageScrollStrategyComponent {}
+class PageScrollStrategy {}
 
 @Component({
     template: `
@@ -80,16 +80,16 @@ class PageScrollStrategyComponent {}
     `,
     imports: [
         ...IMPORTS,
-        OwlDateTimeInlineComponent,
-        OwlCalendarComponent,
-        OwlMonthViewComponent,
-        OwlTimerComponent,
-        OwlTimerBoxComponent,
-        OwlHourInputComponent,
-        OwlDateTimeTriggerDirective
+        OwlDateTimeInline,
+        OwlCalendar,
+        OwlMonthView,
+        OwlTimer,
+        OwlTimerBox,
+        OwlHourInput,
+        OwlDateTimeTrigger
     ]
 })
-class AllComponentsComponent {}
+class AllComponents {}
 
 describe('provideOwlDateTime', () => {
     function createComponent<C>(
@@ -113,18 +113,18 @@ describe('provideOwlDateTime', () => {
         return element.injector.get(type);
     }
 
-    function getInput(fixture: ComponentFixture<unknown>): OwlDateTimeInputDirective<Date> {
-        return get(fixture, OwlDateTimeInputDirective) as OwlDateTimeInputDirective<Date>;
+    function getInput(fixture: ComponentFixture<unknown>): OwlDateTimeInput<Date> {
+        return get(fixture, OwlDateTimeInput) as OwlDateTimeInput<Date>;
     }
 
-    function getPicker(fixture: ComponentFixture<unknown>): OwlDateTimeComponent<Date> {
-        return get(fixture, OwlDateTimeComponent) as OwlDateTimeComponent<Date>;
+    function getPicker(fixture: ComponentFixture<unknown>): OwlDateTime<Date> {
+        return get(fixture, OwlDateTime) as OwlDateTime<Date>;
     }
 
     /** The options as the content of the picker gets them */
     function getOptions(fixture: ComponentFixture<unknown>): OwlDateTimeOptions {
         return fixture.debugElement
-            .query(By.directive(OwlDateTimeComponent))
+            .query(By.directive(OwlDateTime))
             .injector.get(OWL_DATE_TIME_OPTIONS);
     }
 
@@ -137,7 +137,7 @@ describe('provideOwlDateTime', () => {
 
     describe('without any options', () => {
         it('should have the default options with no providers of the library', () => {
-            const fixture = createComponent(PlainComponent);
+            const fixture = createComponent(Plain);
             const defaults = defaultOwlDateTimeOptions();
             const picker = getPicker(fixture);
 
@@ -154,7 +154,7 @@ describe('provideOwlDateTime', () => {
         });
 
         it('should block the scroll under the popup', () => {
-            const fixture = createComponent(PlainComponent);
+            const fixture = createComponent(Plain);
 
             expect(openPopup(fixture)).toBeInstanceOf(BlockScrollStrategy);
         });
@@ -162,7 +162,7 @@ describe('provideOwlDateTime', () => {
 
     describe('in the application config', () => {
         it('should change the given options only', () => {
-            const fixture = createComponent(PlainComponent, [
+            const fixture = createComponent(Plain, [
                 provideOwlDateTime({ strictFormat: true, multiYear: { yearRows: 4 } })
             ]);
             const defaults = defaultOwlDateTimeOptions();
@@ -177,7 +177,7 @@ describe('provideOwlDateTime', () => {
         });
 
         it('should keep the option of the level above for an undefined one', () => {
-            const fixture = createComponent(PlainComponent, [
+            const fixture = createComponent(Plain, [
                 provideOwlDateTime({ strictFormat: undefined, timerInputDebounce: 0 })
             ]);
 
@@ -186,7 +186,7 @@ describe('provideOwlDateTime', () => {
         });
 
         it('should give its options to every component of the library', () => {
-            const fixture = createComponent(AllComponentsComponent, [
+            const fixture = createComponent(AllComponents, [
                 provideOwlDateTime({
                     hour12Timer: true,
                     showSecondsTimer: true,
@@ -205,25 +205,25 @@ describe('provideOwlDateTime', () => {
                 })
             ]);
 
-            const inline = get(fixture, OwlDateTimeInlineComponent);
+            const inline = get(fixture, OwlDateTimeInline);
             expect(inline.hour12Timer()).toBe(true);
             expect(inline.stepMinute()).toBe(15);
             expect(inline.firstDayOfWeek()).toBe(1);
             expect(inline.lazyValidation()).toBe(true);
 
-            const calendar = get(fixture, OwlCalendarComponent);
+            const calendar = get(fixture, OwlCalendar);
             expect(calendar.firstDayOfWeek()).toBe(1);
             expect(calendar.hideOtherMonths()).toBe(true);
             expect(calendar.showCalendarWeeks()).toBe(true);
 
             // The month view of the calendar, and the one on its own
-            for (const element of fixture.debugElement.queryAll(By.directive(OwlMonthViewComponent))) {
-                const monthView = element.injector.get(OwlMonthViewComponent);
+            for (const element of fixture.debugElement.queryAll(By.directive(OwlMonthView))) {
+                const monthView = element.injector.get(OwlMonthView);
                 expect(monthView.weekStart()).toBe(1);
                 expect(monthView.hideOtherMonths()).toBe(true);
             }
 
-            const timer = get(fixture, OwlTimerComponent);
+            const timer = get(fixture, OwlTimer);
             expect(timer.hour12Timer()).toBe(true);
             expect(timer.showSecondsTimer()).toBe(true);
             expect(timer.stepHour()).toBe(2);
@@ -232,11 +232,11 @@ describe('provideOwlDateTime', () => {
             expect(timer.wrapTimer()).toBe(true);
             expect(timer.timerInputDebounce()).toBe(0);
 
-            const timerBox = get(fixture, OwlTimerBoxComponent);
+            const timerBox = get(fixture, OwlTimerBox);
             expect(timerBox.wrap()).toBe(true);
             expect(timerBox.inputDebounce()).toBe(0);
 
-            const hourInput = get(fixture, OwlHourInputComponent);
+            const hourInput = get(fixture, OwlHourInput);
             expect(hourInput.hour12Timer()).toBe(true);
             expect(hourInput.step()).toBe(2);
 
@@ -273,7 +273,7 @@ describe('provideOwlDateTime', () => {
 
     describe('in a component', () => {
         it('should put its options over the ones of the application', () => {
-            const fixture = createComponent(PageOptionsComponent, [
+            const fixture = createComponent(PageOptions, [
                 provideOwlDateTime({ strictFormat: true, multiYear: { yearsPerRow: 4 } })
             ]);
 
@@ -283,7 +283,7 @@ describe('provideOwlDateTime', () => {
         });
 
         it('should put its options over the default ones', () => {
-            const fixture = createComponent(PageOptionsComponent);
+            const fixture = createComponent(PageOptions);
             const defaults = defaultOwlDateTimeOptions();
 
             expect(getInput(fixture).strictFormat()).toBe(false);
@@ -297,7 +297,7 @@ describe('provideOwlDateTime', () => {
 
     describe('on an element', () => {
         it('should let the inputs win over the options', () => {
-            const fixture = createComponent(InputsComponent, [
+            const fixture = createComponent(Inputs, [
                 provideOwlDateTime({ strictFormat: true, rangeSeparator: '-' })
             ]);
 
@@ -311,7 +311,7 @@ describe('provideOwlDateTime', () => {
     describe('scrollStrategy', () => {
         it('should create the strategy of the popup in an injection context', () => {
             let calls = 0;
-            const fixture = createComponent(PlainComponent, [
+            const fixture = createComponent(Plain, [
                 provideOwlDateTime({
                     scrollStrategy: () => {
                         calls++;
@@ -325,7 +325,7 @@ describe('provideOwlDateTime', () => {
         });
 
         it('should take the strategy of the component over the one of the application', () => {
-            const fixture = createComponent(PageScrollStrategyComponent, [
+            const fixture = createComponent(PageScrollStrategy, [
                 provideOwlDateTime({
                     scrollStrategy: () => inject(Overlay).scrollStrategies.reposition()
                 })
@@ -335,7 +335,7 @@ describe('provideOwlDateTime', () => {
         });
 
         it('should let the input win over the option', () => {
-            const fixture = createComponent(InputsComponent, [
+            const fixture = createComponent(Inputs, [
                 provideOwlDateTime({
                     scrollStrategy: () => inject(Overlay).scrollStrategies.reposition()
                 })

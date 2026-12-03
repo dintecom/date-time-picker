@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { OWL_DATE_TIME_LOCALE } from '../date-time-adapter.class';
-import { NativeDateTimeAdapter } from '../native-date-time-adapter.class';
-import { UnixTimestampDateTimeAdapter } from './unix-timestamp-date-time-adapter.class';
+import { OWL_DATE_TIME_LOCALE } from '../date-time-adapter';
+import { NativeDateTimeAdapter } from '../native-date-time-adapter';
+import { UnixTimestampDateTimeAdapter } from './unix-timestamp-date-time-adapter';
 
 describe('UnixTimestampDateTimeAdapter', () => {
     let adapter: UnixTimestampDateTimeAdapter;
