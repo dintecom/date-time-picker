@@ -22,6 +22,14 @@ jobs:
       pages: read
     steps:
       - uses: actions/checkout@v7
+      # The tag names the version: v22.3.0 publishes the version 22.3.0 of the library
+      - name: Check that the tag matches the version
+        run: |
+          version=$(node -p "require('./projects/picker/package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not match the version $version of projects/picker/package.json"
+            exit 1
+          fi
       # No package cache for a release build
       - uses: actions/setup-node@v7
         with:
