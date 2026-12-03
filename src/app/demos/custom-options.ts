@@ -110,51 +110,65 @@ bootstrapApplication(App, &#123;
         </div>
       </section>
 
-      <!-- Year Only Mode -->
+      <!-- Month Picker -->
       <section class="demo-section">
-        <h3>📆 Year Only Mode</h3>
-        <p class="hint">Show only year and multi-year views (skip month/day selection)</p>
+        <h3>📆 Month Picker</h3>
+        <p class="hint">
+          <code>yearOnly</code>: the calendar shows the year and multi-year views only.
+          The input shows the month (<code>monthPickerInput</code>, e.g. 9/2026), with <code>strictFormat</code> it takes a typed one;
+          the value is the first day of the month.
+        </p>
         <div class="input-group">
-          <label for="year-only">Year-only picker:</label>
+          <label for="month-picker">Month:</label>
           <input
-            id="year-only"
-            [(ngModel)]="yearOnly"
+            id="month-picker"
+            [(ngModel)]="month"
+            strictFormat
             [owlDateTime]="dt3"
             [owlDateTimeTrigger]="dt3"
-            placeholder="Select year">
-          <owl-date-time
-            #dt3
-            [yearOnly]="true">
-          </owl-date-time>
-          @if (yearOnly()) {
+            placeholder="Select a month">
+          <owl-date-time #dt3 pickerType="calendar" yearOnly></owl-date-time>
+          @if (month()) {
             <div class="selected-value">
-              Selected Year: <strong>{{ yearOnly() | date:'yyyy' }}</strong>
+              Value: <strong>{{ month() | date:'medium' }}</strong>
             </div>
           }
         </div>
+        <div class="code-example">
+          <div class="code-title">💡 Template:</div>
+          <pre><code>&lt;input [owlDateTime]="picker" [(ngModel)]="month" strictFormat&gt;
+&lt;owl-date-time #picker pickerType="calendar" yearOnly&gt;&lt;/owl-date-time&gt;</code></pre>
+        </div>
       </section>
 
-      <!-- Multi-Year Only Mode -->
+      <!-- Year Picker -->
       <section class="demo-section">
-        <h3>🗓️ Multi-Year Only Mode</h3>
-        <p class="hint">Show only multi-year view (no year or month/day selection)</p>
+        <h3>🗓️ Year Picker</h3>
+        <p class="hint">
+          <code>multiyearOnly</code>: the calendar shows the multi-year view only.
+          The input shows the year (<code>yearPickerInput</code>, e.g. 2026), with <code>strictFormat</code> it takes a typed one;
+          the value is January 1 of the year.
+        </p>
         <div class="input-group">
-          <label for="multiyear-only">Multi-year only picker:</label>
+          <label for="year-picker">Year:</label>
           <input
-            id="multiyear-only"
-            [(ngModel)]="multiYearOnly"
+            id="year-picker"
+            [(ngModel)]="year"
+            strictFormat
             [owlDateTime]="dt4"
             [owlDateTimeTrigger]="dt4"
-            placeholder="Select from multi-year view">
-          <owl-date-time
-            #dt4
-            [multiyearOnly]="true">
-          </owl-date-time>
-          @if (multiYearOnly()) {
+            placeholder="Select a year">
+          <owl-date-time #dt4 pickerType="calendar" multiyearOnly></owl-date-time>
+          @if (year()) {
             <div class="selected-value">
-              Selected: <strong>{{ multiYearOnly() | date:'yyyy' }}</strong>
+              Value: <strong>{{ year() | date:'medium' }}</strong>
             </div>
           }
+        </div>
+        <div class="code-example">
+          <div class="code-title">💡 Template:</div>
+          <pre><code>&lt;input [owlDateTime]="picker" [(ngModel)]="year" strictFormat&gt;
+&lt;owl-date-time #picker pickerType="calendar" multiyearOnly&gt;&lt;/owl-date-time&gt;</code></pre>
         </div>
       </section>
 
@@ -279,12 +293,12 @@ bootstrapApplication(App, &#123;
           <div class="ref-row">
             <div class="ref-cell"><code>yearOnly</code></div>
             <div class="ref-cell">boolean</div>
-            <div class="ref-cell">Year selection only</div>
+            <div class="ref-cell">Month selection: the year and multi-year views only</div>
           </div>
           <div class="ref-row">
             <div class="ref-cell"><code>multiyearOnly</code></div>
             <div class="ref-cell">boolean</div>
-            <div class="ref-cell">Multi-year selection only</div>
+            <div class="ref-cell">Year selection: the multi-year view only</div>
           </div>
         </div>
       </section>
@@ -542,8 +556,8 @@ export class CustomOptions {
 
   multiYearDate = signal<Date | null>(null);
   weeksDate = signal<Date | null>(null);
-  yearOnly = signal<Date | null>(null);
-  multiYearOnly = signal<Date | null>(null);
+  month = signal<Date | null>(null);
+  year = signal<Date | null>(null);
   combinedDate = signal<Date | null>(null);
 
   minDate = signal<Date>(new Date());

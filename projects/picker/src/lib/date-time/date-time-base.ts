@@ -184,13 +184,22 @@ export abstract class OwlDateTimeBase<T> {
 
     abstract select(date: T | (T | null)[]): void;
 
-    /** The format the value is shown in: the one of the picker type, with the seconds when the timer has them */
+    /**
+     * The format the value is shown in: the one of the picker type, with the seconds when the timer has them.
+     * The calendar that selects a month or a year shows the month or the year.
+     */
     readonly formatString = computed<unknown>(() => {
         const formats = this.dateTimeFormats;
         switch (this.pickerType()) {
             case 'both':
                 return this.withSeconds(formats.fullPickerInput);
             case 'calendar':
+                if (this.multiyearOnly()) {
+                    return formats.yearPickerInput ?? formats.datePickerInput;
+                }
+                if (this.yearOnly()) {
+                    return formats.monthPickerInput ?? formats.datePickerInput;
+                }
                 return formats.datePickerInput;
             default:
                 return this.withSeconds(formats.timePickerInput);

@@ -145,6 +145,10 @@ Without `firstDayOfWeek`, the week starts on the day of the locale from the week
 (`getWeekInfo()`: Chrome and Edge 130, Safari 17, Firefox 153 and Firefox ESR 153). The locale data of Angular
 (`registerLocaleData`) is not read for it any more. A locale of no region starts on Monday, as in Intl: it was Sunday.
 
+The input of a picker with `yearOnly` shows the month (`9/2026`), the one of a picker with `multiyearOnly`
+the year (`2026`): the new formats `monthPickerInput` and `yearPickerInput`. Before, it showed the date.
+The formats of a custom adapter may have none of them, the input shows `datePickerInput` then.
+
 A month picked with `yearOnly` is its first day, a year picked with `multiyearOnly` is January 1, at 00:00 when
 the picker has no timer: as a month typed with `strictFormat` (`9/2026`). Before, they took the day and the time
 of the current value, or of today.

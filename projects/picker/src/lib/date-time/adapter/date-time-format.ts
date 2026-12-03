@@ -16,6 +16,10 @@ export interface OwlDateTimeFormats<TDisplay = unknown, TParse = TDisplay> {
     datePickerInput: TDisplay;
     /** The format of the input when the picker has the timer only */
     timePickerInput: TDisplay;
+    /** The format of the input when the calendar selects a month (yearOnly), datePickerInput when not given */
+    monthPickerInput?: TDisplay;
+    /** The format of the input when the calendar selects a year (multiyearOnly), datePickerInput when not given */
+    yearPickerInput?: TDisplay;
     /** The format of the month and the year in the header of the calendar */
     monthYearLabel: TDisplay;
     /** The format of a day for the screen readers */

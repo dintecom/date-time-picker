@@ -197,30 +197,6 @@ import {
           }
         </div>
       </section>
-
-      <!-- Year Only -->
-      <section class="demo-section">
-        <h3>📅 Year Only Picker</h3>
-        <p class="hint">Select only year and month</p>
-        <div class="input-group">
-          <label for="year-only">Select year and month:</label>
-          <input
-            id="year-only"
-            [(ngModel)]="yearOnlyDate"
-            [owlDateTime]="dt8"
-            [owlDateTimeTrigger]="dt8"
-            placeholder="Choose year/month">
-          <owl-date-time
-            #dt8
-            [yearOnly]="true">
-          </owl-date-time>
-          @if (yearOnlyDate()) {
-            <div class="selected-value">
-              Selected: <strong>{{ yearOnlyDate() | date:'MMMM yyyy' }}</strong>
-            </div>
-          }
-        </div>
-      </section>
     </div>
   `,
   styles: [`
@@ -328,7 +304,6 @@ export class AdvancedConfig {
   firstDayDate = signal<Date | null>(null);
   hideOtherDate = signal<Date | null>(null);
   startViewDate = signal<Date | null>(null);
-  yearOnlyDate = signal<Date | null>(null);
 
   // Filter for weekends only (Saturday = 6, Sunday = 0)
   weekendFilter = (d: Date | null): boolean => {

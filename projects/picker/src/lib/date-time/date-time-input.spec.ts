@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { provideOwlNativeDateTime } from './adapter/provide-native-date-time';
 import { OWL_DATE_TIME_LOCALE } from './adapter/date-time-adapter';
+import { OWL_DATE_TIME_FORMATS } from './adapter/date-time-format';
+import { OWL_NATIVE_DATE_TIME_FORMATS } from './adapter/native-date-time-format';
 import { provideOwlDateTime } from './options';
 import { PickerType } from './date-time-base';
 import { dispatchFakeEvent, OWL_DATE_TIME_IMPORTS } from '../../test-helpers';
@@ -155,6 +157,42 @@ describe('OwlDateTimeInput', () => {
             expect(control.valid).toBe(true);
         });
 
+        it('should show and parse the month of a picker with yearOnly', () => {
+            const fixture = createComponent(SingleInput, [], c => c.yearOnly.set(true));
+            const control = fixture.componentInstance.control;
+            control.setValue(new Date(2026, 8, 15));
+            fixture.detectChanges();
+            expect(getInput(fixture).value).toBe('9/2026');
+
+            typeText(fixture, '11/2026');
+            expect(control.value).toEqual(new Date(2026, 10, 1));
+
+            typeText(fixture, '11/3/2026');
+            expect(control.hasError('owlDateTimeParse')).toBe(true);
+        });
+
+        it('should show and parse the year of a picker with multiyearOnly', () => {
+            const fixture = createComponent(SingleInput, [], c => c.multiyearOnly.set(true));
+            const control = fixture.componentInstance.control;
+            control.setValue(new Date(2026, 8, 15));
+            fixture.detectChanges();
+            expect(getInput(fixture).value).toBe('2026');
+
+            typeText(fixture, '2027');
+            expect(control.value).toEqual(new Date(2027, 0, 1));
+        });
+
+        it('should take the date format for a month or a year when the formats have none', () => {
+            const fixture = createComponent(SingleInput, [{
+                provide: OWL_DATE_TIME_FORMATS,
+                useValue: { ...OWL_NATIVE_DATE_TIME_FORMATS, monthPickerInput: undefined, yearPickerInput: undefined }
+            }], c => c.yearOnly.set(true));
+            fixture.componentInstance.control.setValue(new Date(2026, 8, 15));
+            fixture.detectChanges();
+
+            expect(getInput(fixture).value).toBe('9/15/2026');
+        });
+
         it('should parse back the text that the picker shows', () => {
             for (const providers of [[], [RU]]) {
                 const fixture = createComponent(SingleInput, providers, c => c.pickerType.set('both'));
@@ -274,7 +312,8 @@ describe('OwlDateTimeInput', () => {
     template: `
         <input [formControl]="control" [owlDateTime]="d" [strictFormat]="strict()" [min]="min()"
                (dateTimeInput)="addInput($event.value)">
-        <owl-date-time [pickerType]="pickerType()" #d></owl-date-time>
+        <owl-date-time [pickerType]="pickerType()" [yearOnly]="yearOnly()" [multiyearOnly]="multiyearOnly()" #d>
+        </owl-date-time>
     `,
     imports: [FormsModule, ReactiveFormsModule, OWL_DATE_TIME_IMPORTS]
 })
@@ -282,6 +321,8 @@ class SingleInput {
     readonly control = new FormControl<Date | null>(null);
     readonly strict = signal(true);
     readonly pickerType = signal<PickerType>('calendar');
+    readonly yearOnly = signal(false);
+    readonly multiyearOnly = signal(false);
     readonly min = signal<Date | null>(null);
     /** The values of the dateTimeInput events */
     readonly inputs = signal<OwlDateTimeInputEvent<Date>['value'][]>([]);

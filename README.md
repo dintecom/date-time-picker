@@ -162,6 +162,10 @@ provideOwlNativeDateTime({
 })
 ```
 
+The input shows the value in the format of the picker: `fullPickerInput` with the calendar and the timer,
+`datePickerInput` with the calendar, `timePickerInput` with the timer, `monthPickerInput` (`9/2026`) with `yearOnly`
+and `yearPickerInput` (`2026`) with `multiyearOnly`. With `strictFormat`, the typed text is parsed by the same format.
+
 ### Another date library
 
 For Day.js, Moment.js, Luxon or another date library, write an adapter: a class that extends `DateTimeAdapter<T>`,
@@ -186,8 +190,8 @@ The default of an input marked **global** comes from the [global options](#globa
 | `pickerType`         | `both`, `calendar`, `timer`   | `both`                | What the picker shows: the calendar and the timer, the calendar only, the timer only.                                                        |
 | `pickerMode`         | `popup`, `dialog`             | `popup`, **global**   | How the picker opens.                                                                                                                        |
 | `startView`          | `month`, `year`, `multi-year` | `month`               | The view the calendar starts in.                                                                                                             |
-| `yearOnly`           | boolean                       | `false`               | The calendar shows the year and multi-year views only, to select a month: the value is its first day.                                        |
-| `multiyearOnly`      | boolean                       | `false`               | The calendar shows the multi-year view only, to select a year: the value is January 1.                                                       |
+| `yearOnly`           | boolean                       | `false`               | The calendar shows the year and multi-year views only, to select a month: the value is its first day. The input shows `monthPickerInput`.    |
+| `multiyearOnly`      | boolean                       | `false`               | The calendar shows the multi-year view only, to select a year: the value is January 1. The input shows `yearPickerInput`.                    |
 | `showCalendarWeeks`  | boolean                       | `false`, **global**   | Whether the calendar shows the week numbers.                                                                                                 |
 | `startAt`            | T/null                        | `null`                | The date the picker opens at, when the input has no value.                                                                                   |
 | `endAt`              | T/null                        | `null`                | The default time of the end of a range.                                                                                                      |

@@ -356,6 +356,14 @@ bootstrapApplication(App, &#123;
   monthYearLabel: &#123; year: 'numeric', month: 'long' &#125;
 &#125;)</code></pre>
         </div>
+
+        <div class="config-example">
+          <h4>Example 4: Month and year pickers (yearOnly, multiyearOnly)</h4>
+          <pre><code>provideOwlNativeDateTime(&#123;
+  monthPickerInput: &#123; year: 'numeric', month: 'long' &#125;,  // September 2026
+  yearPickerInput: &#123; year: 'numeric' &#125;                  // 2026, the default
+&#125;)</code></pre>
+        </div>
       </section>
     </div>
   `,

@@ -11,6 +11,8 @@ export const OWL_UNIX_TIMESTAMP_DATE_TIME_FORMATS: OwlUnixTimestampDateTimeForma
     fullPickerInput: {year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric'},
     datePickerInput: {year: 'numeric', month: 'numeric', day: 'numeric'},
     timePickerInput: {hour: 'numeric', minute: 'numeric'},
+    monthPickerInput: {year: 'numeric', month: 'numeric'},
+    yearPickerInput: {year: 'numeric'},
     monthYearLabel: {year: 'numeric', month: 'short'},
     dateA11yLabel: {year: 'numeric', month: 'long', day: 'numeric'},
     monthYearA11yLabel: {year: 'numeric', month: 'long'},
