@@ -710,10 +710,11 @@ weekdaysOnly = (d: Date) => d.getDay() >= 1 && d.getDay() <= 5;
 
 ## 📖 Additional Resources
 
-- **GitHub:** https://github.com/dintecom/date-time-picker
+- **Live demo:** https://dintecom.github.io/ngx-datetime-picker/
+- **GitHub:** https://github.com/dintecom/ngx-datetime-picker
 - **NPM:** https://www.npmjs.com/package/@dintecom/ngx-datetime-picker
 - **Migration Guide:** See `MIGRATION_GUIDE.md`
-- **Issues:** https://github.com/dintecom/date-time-picker/issues
+- **Issues:** https://github.com/dintecom/ngx-datetime-picker/issues
 
 ---
 

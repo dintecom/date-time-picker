@@ -11,9 +11,7 @@
     "build:css": "sass --style=compressed projects/picker/src/sass/picker.scss dist/picker/assets/style/picker.min.css",
     "test": "ng test picker",
     "test:ci": "ng test picker --watch=false --no-progress --coverage",
-    "lint": "ng lint",
-    "npm_pack": "cd dist/picker && npm pack",
-    "package": "npm run build:lib && npm run build:css && npm run npm_pack"
+    "lint": "ng lint"
   },
   "private": true,
   "packageManager": "npm@11.12.1",

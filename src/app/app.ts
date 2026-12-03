@@ -139,13 +139,13 @@ interface Demo {
       <footer class="app-footer">
         <div class="footer-content">
           <div class="footer-links">
-            <a href="https://github.com/dintecom/date-time-picker" target="_blank">
+            <a href="https://github.com/dintecom/ngx-datetime-picker" target="_blank">
               📦 GitHub
             </a>
             <a href="https://www.npmjs.com/package/@dintecom/ngx-datetime-picker" target="_blank">
               📚 NPM
             </a>
-            <a href="https://github.com/dintecom/date-time-picker/issues" target="_blank">
+            <a href="https://github.com/dintecom/ngx-datetime-picker/issues" target="_blank">
               🐛 Issues
             </a>
           </div>

@@ -22,7 +22,7 @@ If you need support for other Angular version, see _Breaking Changes_ below.
 
 ## Description
 
-Simple Angular date time picker. Online doc is [here](https://daniel-projects.firebaseapp.com/owlng/date-time-picker), Online demos(StackBlitz) are [here](https://stackblitz.com/edit/angular-vvp849) and [here](https://stackblitz.com/edit/angular-i7ykf5).
+Simple Angular date time picker. The online demo is [here](https://dintecom.github.io/ngx-datetime-picker/).
 This picker is responsive design, so feel free to try it in your desktops, tablets and mobile devices.
 
 ## How to Use
@@ -120,7 +120,7 @@ With a separate trigger button:
 ```
 
 The examples above are quite basic. The picker has much more features,
-and you could learn more about those from [demo page](https://danielykpan.github.io/date-time-picker/).
+and you could learn more about those from the [demo page](https://dintecom.github.io/ngx-datetime-picker/).
 
 The inputs of the components and directives are signal inputs, and so is their state read from the code:
 
@@ -154,7 +154,7 @@ that has `provideZoneChangeDetection()`.
 
 The date-time picker was built to be date implementation agnostic.
 Developers need to make sure to provide the appropriate pieces for the picker to work with their chosen implementation.
-There are two pre-made adapters, provide one of them or build your own one (learn more about this from [here](https://danielykpan.github.io/date-time-picker/#locale-formats)).
+There are two pre-made adapters, provide one of them or build your own one (see them in the [demo](https://dintecom.github.io/ngx-datetime-picker/)).
 
 -   `provideOwlNativeDateTime(formats?)` - support for native JavaScript Date object
 -   `provideOwlUnixTimestampDateTime(formats?)` - support for milliseconds since Epoch (number)
@@ -372,7 +372,7 @@ in the portrait one, between 250px and 750px. Its height follows the width, so t
 
 ## Localization and DateTime Format
 
-Localization for different languages and formats is defined by `OWL_DATE_TIME_LOCALE` and `OWL_DATE_TIME_FORMATS`. You could learn more about this from [here](https://danielykpan.github.io/date-time-picker#locale-formats).
+Localization for different languages and formats is defined by `OWL_DATE_TIME_LOCALE` and `OWL_DATE_TIME_FORMATS`. You could see it in the [demo](https://dintecom.github.io/ngx-datetime-picker/).
 
 ### First day of the week
 
@@ -412,8 +412,8 @@ intl.labels.update(labels => ({ ...labels, cancelBtnLabel: 'Annuler' }));
 
 ## Demo
 
--   Online doc is [here](https://daniel-projects.firebaseapp.com/owlng/date-time-picker)
--   Online demos (StackBlitz) are [here](https://stackblitz.com/edit/angular-vvp849) and [here](https://stackblitz.com/edit/angular-i7ykf5)
+-   Online demo: https://dintecom.github.io/ngx-datetime-picker/
+-   Its source is the application in `src` of this repository, described in [DEMO_DOCUMENTATION.md](DEMO_DOCUMENTATION.md)
 
 ## License
 

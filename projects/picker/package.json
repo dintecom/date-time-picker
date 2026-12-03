@@ -17,9 +17,9 @@
     "license": "MIT",
     "repository": {
         "type": "git",
-        "url": "https://github.com/dintecom/date-time-picker.git"
+        "url": "git+https://github.com/dintecom/ngx-datetime-picker.git"
     },
-    "homepage": "https://github.com/dintecom/date-time-picker",
+    "homepage": "https://github.com/dintecom/ngx-datetime-picker",
     "publishConfig": {
         "access": "public"
     },
